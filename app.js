@@ -1171,7 +1171,7 @@
     }).join('');
 
     main.innerHTML = `
-      <section class="fade-in grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div class="lg:col-span-8 space-y-4">
           <!-- Session Top Bar -->
           <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
