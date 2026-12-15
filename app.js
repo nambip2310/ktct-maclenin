@@ -334,14 +334,8 @@
   function showToast(msg, type = 'info') {
     const wrap = document.getElementById('toast-container');
     if (!wrap) return;
-    const colors = {
-      info: 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900',
-      success: 'bg-emerald-600 text-white',
-      error: 'bg-rose-600 text-white',
-      warning: 'bg-amber-600 text-white'
-    };
     const el = document.createElement('div');
-    el.className = `pointer-events-auto px-4 py-2.5 rounded-xl text-sm font-medium shadow-lg fade-in ${colors[type] || colors.info}`;
+    el.className = 'toast' + (type === 'error' ? ' error' : '');
     el.textContent = msg;
     wrap.appendChild(el);
     setTimeout(() => {
@@ -360,9 +354,7 @@
     titleEl.textContent = title;
     bodyEl.textContent = body;
     confirmBtn.textContent = confirmText || 'Xác nhận';
-    confirmBtn.className = danger
-      ? 'px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 text-white hover:bg-rose-700 transition'
-      : 'px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition';
+    confirmBtn.className = danger ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm';
     modalConfirmHandler = onConfirm;
     modal.classList.remove('hidden');
   }
@@ -456,25 +448,22 @@
   // ==================== THEME & HEADER ====================
   function applyTheme() {
     const isDark = store.settings.theme === 'dark';
+    document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
     document.documentElement.classList.toggle('dark', isDark);
+    const btn = document.getElementById('theme-toggle-btn');
+    if (btn) btn.textContent = isDark ? '☀️ Sáng' : '🌙 Tối';
   }
 
   function updateHeaderBadges() {
     const wrongCount = getWrongBookIds().length;
     const navBadge = document.getElementById('nav-wrong-badge');
-    const mobBadge = document.getElementById('mob-wrong-badge');
     if (navBadge) {
       navBadge.textContent = String(wrongCount);
       navBadge.classList.toggle('hidden', wrongCount === 0);
     }
-    if (mobBadge) {
-      mobBadge.textContent = String(wrongCount);
-      mobBadge.classList.toggle('hidden', wrongCount === 0);
-    }
     const streakEl = document.getElementById('streak-count');
     if (streakEl) streakEl.textContent = String(calcStreak());
 
-    // Resume banner
     const banner = document.getElementById('resume-banner');
     const bannerText = document.getElementById('resume-banner-text');
     const sess = store.activeSession;
@@ -484,23 +473,13 @@
       if (showBanner) {
         const answeredCount = Object.keys(sess.answers || {}).length;
         const timeInfo = sess.type === 'exam' && sess.remainingSec != null ? ` · Còn ${formatTime(sess.remainingSec)}` : '';
-        bannerText.textContent = `Đang làm dở: ${sess.label} (${answeredCount}/${sess.items.length} câu${timeInfo})`;
+        bannerText.textContent = `⏱ Đang làm dở: ${sess.label} (${answeredCount}/${sess.items.length} câu${timeInfo})`;
       }
     }
 
-    // Active nav styling
     const activeTab = ui.view === 'chapter' ? 'home' : ui.view === 'session' ? (store.activeSession?.type === 'exam' ? 'exam' : 'home') : ui.view;
     document.querySelectorAll('.nav-btn').forEach((btn) => {
-      const active = btn.dataset.nav === activeTab;
-      btn.className = active
-        ? 'nav-btn px-3 py-2 rounded-lg text-sm font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300 transition flex items-center gap-1.5'
-        : 'nav-btn px-3 py-2 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 transition flex items-center gap-1.5';
-    });
-    document.querySelectorAll('.mob-nav-btn').forEach((btn) => {
-      const active = btn.dataset.nav === activeTab;
-      btn.className = active
-        ? 'mob-nav-btn flex flex-col items-center gap-0.5 py-1 rounded-lg text-indigo-600 dark:text-indigo-400 font-semibold relative'
-        : 'mob-nav-btn flex flex-col items-center gap-0.5 py-1 rounded-lg text-slate-500 dark:text-slate-400 relative';
+      btn.classList.toggle('active', btn.dataset.nav === activeTab);
     });
   }
 
@@ -524,11 +503,13 @@
       store.activeSession.remainingSec = Math.max(0, (store.activeSession.remainingSec || 0) - 1);
       saveStore();
       const timerEl = document.getElementById('exam-timer-display');
+      const timerPill = document.getElementById('exam-timer-pill');
       if (timerEl) {
         timerEl.textContent = formatTime(store.activeSession.remainingSec);
-        if (store.activeSession.remainingSec <= 300) {
-          timerEl.classList.add('text-rose-600', 'dark:text-rose-400', 'animate-pulse');
-        }
+      }
+      if (timerPill) {
+        timerPill.classList.toggle('danger', store.activeSession.remainingSec <= 300);
+        timerPill.classList.toggle('warn', store.activeSession.remainingSec > 300 && store.activeSession.remainingSec <= 600);
       }
       if (store.activeSession.remainingSec <= 0) {
         stopTimer();
@@ -615,11 +596,10 @@
       }
     }
 
-    const mixedExam = shuffleArray(selected);
     startSession({
       type: 'exam',
-      label: `Thi thử tổng hợp (${mixedExam.length} câu · ${app.exam.minutes} phút)`,
-      questions: mixedExam,
+      label: `Thi thử tổng hợp (${selected.length} câu · ${app.exam.minutes} phút)`,
+      questions: selected,
       minutes: app.exam.minutes
     });
   }
@@ -733,29 +713,25 @@
       const distCount = app.exam.distribution[String(ch.id)] || 0;
       const fcCount = (app.knowledge[ch.id]?.flashcards || []).length;
       return `
-        <article class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 hover:border-indigo-400 dark:hover:border-indigo-500 hover:shadow-md transition flex flex-col justify-between gap-4">
+        <article class="chapter-card" data-card-ch="${ch.id}">
           <div>
-            <div class="flex items-center justify-between gap-2">
-              <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300">
-                ${ch.id <= 6 ? `Chương ${ch.id}` : 'Mở rộng'}
-              </span>
-              <span class="text-xs text-slate-500 dark:text-slate-400">Đề thật: ~${distCount} câu</span>
+            <div class="chapter-top">
+              <span class="chapter-num">${ch.id <= 6 ? `Chương ${ch.id}` : 'Mở rộng'}</span>
+              <span class="badge">Đề thật: ~${distCount} câu</span>
             </div>
-            <h2 class="mt-3 font-bold text-base text-slate-900 dark:text-white leading-snug">${escapeHtml(ch.shortTitle)}</h2>
-            <p class="mt-1 text-xs text-slate-500 dark:text-slate-400 line-clamp-2">${escapeHtml(ch.title)}</p>
+            <h3 class="chapter-name">${escapeHtml(ch.shortTitle)}</h3>
+            <p style="font-size:13px; color:var(--text-secondary); margin-top:4px;">${escapeHtml(ch.title)}</p>
           </div>
           <div>
-            <div class="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 mb-1.5">
-              <span>${st.total} câu hỏi · ${fcCount} flashcard</span>
-              <span class="font-semibold text-slate-800 dark:text-slate-200">${st.donePct}% đã làm · ${st.accPct}% đúng</span>
+            <div class="chapter-meta">
+              <span>${st.total} câu · ${fcCount} flashcard</span>
+              <span><strong>${st.donePct}%</strong> làm · <strong>${st.accPct}%</strong> đúng</span>
             </div>
-            <div class="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-              <div class="h-full bg-indigo-600 rounded-full transition-all" style="width:${st.donePct}%"></div>
-            </div>
-            <div class="mt-4 grid grid-cols-3 gap-2">
-              <button data-open-chapter="${ch.id}" data-tab="summary" type="button" class="px-2 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition">Tóm tắt</button>
-              <button data-open-chapter="${ch.id}" data-tab="flashcards" type="button" class="px-2 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition">Flashcard</button>
-              <button data-open-chapter="${ch.id}" data-tab="practice" type="button" class="px-2 py-2 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition">Luyện tập</button>
+            <div class="progress-bar"><div class="progress-fill" style="width:${st.donePct}%"></div></div>
+            <div style="display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; margin-top:12px;">
+              <button data-open-chapter="${ch.id}" data-tab="summary" type="button" class="btn btn-outline btn-sm">Tóm tắt</button>
+              <button data-open-chapter="${ch.id}" data-tab="flashcards" type="button" class="btn btn-outline btn-sm">Flashcard</button>
+              <button data-open-chapter="${ch.id}" data-tab="practice" type="button" class="btn btn-primary btn-sm">Luyện tập</button>
             </div>
           </div>
         </article>
@@ -763,65 +739,56 @@
     }).join('');
 
     main.innerHTML = `
-      <section class="fade-in space-y-6">
-        <div class="bg-gradient-to-br from-indigo-600 to-blue-700 text-white rounded-3xl p-6 sm:p-8 shadow-sm">
-          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-            <div class="space-y-2 max-w-2xl">
-              <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-xs font-semibold backdrop-blur-xs">
-                <i data-lucide="graduation-cap" class="w-3.5 h-3.5"></i>
-                Giáo trình 2021 · Đề thi chuẩn 80 câu / 50 phút
-              </div>
-              <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Ôn thi Kinh tế chính trị Mác - Lênin</h1>
-              <p class="text-sm text-indigo-100 leading-relaxed">
-                Hệ thống học lý thuyết trọng tâm, flashcard, luyện trắc nghiệm theo chương có giải thích chi tiết từng đáp án, sổ tay câu sai và phòng thi thử đếm ngược.
-              </p>
-            </div>
-            <div class="flex flex-wrap gap-2.5 shrink-0">
-              <button id="hero-start-exam" type="button" class="px-5 py-3 rounded-xl bg-white text-indigo-700 font-bold text-sm hover:bg-indigo-50 transition shadow-sm flex items-center gap-2">
-                <i data-lucide="play" class="w-4 h-4"></i> Vào thi thử 80 câu
-              </button>
-              <button id="hero-open-search" type="button" class="px-4 py-3 rounded-xl bg-indigo-500/40 border border-white/25 text-white font-semibold text-sm hover:bg-indigo-500/60 transition flex items-center gap-2">
-                <i data-lucide="search" class="w-4 h-4"></i> Tra cứu nhanh
-              </button>
-            </div>
-          </div>
-
-          <div class="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div class="bg-white/10 rounded-2xl p-3.5">
-              <div class="text-xs text-indigo-100">Ngân hàng hiện nạp</div>
-              <div class="text-xl font-extrabold mt-0.5">${totalQ} câu</div>
-            </div>
-            <div class="bg-white/10 rounded-2xl p-3.5">
-              <div class="text-xs text-indigo-100">Tiến độ đã làm</div>
-              <div class="text-xl font-extrabold mt-0.5">${overallDone}%</div>
-            </div>
-            <div class="bg-white/10 rounded-2xl p-3.5">
-              <div class="text-xs text-indigo-100">Độ chính xác</div>
-              <div class="text-xl font-extrabold mt-0.5">${overallAcc}%</div>
-            </div>
-            <div class="bg-white/10 rounded-2xl p-3.5">
-              <div class="text-xs text-indigo-100">Sổ tay câu sai</div>
-              <div class="text-xl font-extrabold mt-0.5">${getWrongBookIds().length} câu</div>
-            </div>
-          </div>
-        </div>
-
+      <section class="hero-banner">
         <div>
-          <div class="flex items-center justify-between mb-4">
-            <h2 class="text-lg font-bold text-slate-900 dark:text-white">Danh sách Chương học</h2>
-            <span class="text-xs text-slate-500 dark:text-slate-400">Chọn chương để xem tóm tắt, flashcard hoặc luyện đề</span>
-          </div>
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            ${cardsHtml}
-          </div>
+          <span class="badge badge-gold" style="margin-bottom:10px;">Giáo trình 2021 · Đề thi chuẩn 80 câu / 50 phút</span>
+          <h2>Ôn thi Kinh tế chính trị Mác - Lênin</h2>
+          <p>Học lý thuyết trọng tâm, flashcard, luyện trắc nghiệm theo chương có giải thích chi tiết từng đáp án, sổ tay câu sai và phòng thi thử đếm ngược.</p>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button id="hero-start-exam" type="button" class="btn btn-gold">▶ Vào thi thử 80 câu</button>
+          <button id="hero-open-search" type="button" class="btn btn-outline" style="background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.28);">🔍 Tra cứu nhanh</button>
         </div>
       </section>
+
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Ngân hàng câu hỏi</div>
+          <div class="kpi-value">${totalQ} câu</div>
+          <div class="kpi-sub">Đã loại trùng từ 10 bộ đề</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Tiến độ đã làm</div>
+          <div class="kpi-value">${overallDone}%</div>
+          <div class="kpi-sub">${totalAttempted}/${totalQ} câu đã luyện</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Độ chính xác</div>
+          <div class="kpi-value">${overallAcc}%</div>
+          <div class="kpi-sub">${totalCorrect} câu đang đúng</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Sổ tay câu sai</div>
+          <div class="kpi-value">${getWrongBookIds().length} câu</div>
+          <div class="kpi-sub">Đúng 2 lần liên tiếp để xóa</div>
+        </div>
+      </section>
+
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Danh sách Chương học</h2>
+          <p class="section-subtitle">Chọn chương để xem tóm tắt kiến thức, flashcard hoặc luyện trắc nghiệm</p>
+        </div>
+      </div>
+
+      <section class="chapters-grid">${cardsHtml}</section>
     `;
 
     document.getElementById('hero-start-exam')?.addEventListener('click', startRandomExam80);
     document.getElementById('hero-open-search')?.addEventListener('click', () => { ui.view = 'search'; render(); });
     main.querySelectorAll('[data-open-chapter]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
         ui.chapterId = Number(btn.dataset.openChapter);
         ui.chapterTab = btn.dataset.tab || 'summary';
         ui.fcIndex = 0;
@@ -840,36 +807,25 @@
     const st = getChapterStats(ch.id);
 
     main.innerHTML = `
-      <section class="fade-in space-y-5">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <button id="back-home-btn" type="button" class="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 transition">
-            <i data-lucide="arrow-left" class="w-4 h-4"></i> Quay lại danh sách chương
-          </button>
-          <div class="text-xs font-medium text-slate-500 dark:text-slate-400">
-            ${st.attempted}/${st.total} câu đã làm · Chính xác ${st.accPct}%
-          </div>
+      <div class="section-header">
+        <div>
+          <button id="back-home-btn" type="button" class="btn btn-outline btn-sm" style="margin-bottom:10px;">← Quay lại danh sách chương</button>
+          <h2 class="section-title">${escapeHtml(ch.title)}</h2>
+          <p class="section-subtitle">${st.attempted}/${st.total} câu đã làm · Chính xác ${st.accPct}%</p>
         </div>
+      </div>
 
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
-          <h1 class="text-xl font-extrabold text-slate-900 dark:text-white">${escapeHtml(ch.title)}</h1>
-          <div class="mt-4 flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
-            ${[
-              { id: 'summary', label: 'Tóm tắt kiến thức', icon: 'file-text' },
-              { id: 'flashcards', label: 'Flashcard', icon: 'layers' },
-              { id: 'practice', label: 'Luyện tập', icon: 'check-circle-2' }
-            ].map((t) => `
-              <button data-ch-tab="${t.id}" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 transition ${
-                ui.chapterTab === t.id
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
-              }">
-                <i data-lucide="${t.icon}" class="w-4 h-4"></i> ${t.label}
-              </button>
-            `).join('')}
-          </div>
-          <div id="chapter-tab-content" class="mt-5"></div>
-        </div>
-      </section>
+      <div class="mode-tabs">
+        ${[
+          { id: 'summary', label: '📖 Tóm tắt kiến thức' },
+          { id: 'flashcards', label: '🃏 Flashcard' },
+          { id: 'practice', label: '✍️ Luyện tập' }
+        ].map((t) => `
+          <button data-ch-tab="${t.id}" type="button" class="mode-tab ${ui.chapterTab === t.id ? 'active' : ''}">${t.label}</button>
+        `).join('')}
+      </div>
+
+      <div class="card" id="chapter-tab-content"></div>
     `;
 
     document.getElementById('back-home-btn')?.addEventListener('click', () => { ui.view = 'home'; render(); });
@@ -889,20 +845,20 @@
 
   function renderChapterSummaryTab(container, chId) {
     const knowledge = getAppData().knowledge[chId];
-    container.innerHTML = `<div class="md-prose text-sm sm:text-base text-slate-700 dark:text-slate-300">${renderMarkdown(knowledge?.summary || '')}</div>`;
+    container.innerHTML = `<div class="md-prose">${renderMarkdown(knowledge?.summary || '')}</div>`;
   }
 
   function renderChapterFlashcardsTab(container, chId) {
     const rawCards = getAppData().knowledge[chId]?.flashcards || [];
     if (!rawCards.length) {
-      container.innerHTML = `<p class="text-sm text-slate-500">Chưa có flashcard cho chương này.</p>`;
+      container.innerHTML = `<p style="color:var(--text-secondary);">Chưa có flashcard cho chương này.</p>`;
       return;
     }
 
     const withKeys = rawCards.map((fc, idx) => ({ ...fc, key: `c${chId}-${idx}` }));
     const knownCount = withKeys.filter((c) => store.flashcardStats[c.key] === 'known').length;
 
-    let filtered = withKeys.filter((c) => {
+    const filtered = withKeys.filter((c) => {
       const st = store.flashcardStats[c.key] === 'known' ? 'known' : 'unknown';
       if (ui.fcFilter === 'known') return st === 'known';
       if (ui.fcFilter === 'unknown') return st === 'unknown';
@@ -911,9 +867,9 @@
 
     if (!filtered.length) {
       container.innerHTML = `
-        <div class="text-center py-10 space-y-3">
-          <p class="text-slate-600 dark:text-slate-300 font-medium">Không có thẻ nào trong mục lọc này.</p>
-          <button id="fc-reset-filter" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold">Xem tất cả (${withKeys.length} thẻ)</button>
+        <div style="text-align:center; padding:32px 12px;">
+          <p style="color:var(--text-secondary); margin-bottom:14px;">Không có thẻ nào trong mục lọc này.</p>
+          <button id="fc-reset-filter" type="button" class="btn btn-primary btn-sm">Xem tất cả (${withKeys.length} thẻ)</button>
         </div>
       `;
       document.getElementById('fc-reset-filter')?.addEventListener('click', () => { ui.fcFilter = 'all'; ui.fcIndex = 0; render(); });
@@ -925,55 +881,40 @@
     const isKnown = store.flashcardStats[card.key] === 'known';
 
     container.innerHTML = `
-      <div class="space-y-5">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-2">
+      <div class="flashcard-wrap">
+        <div class="filter-bar">
+          <div class="filter-pills">
             ${[
               { id: 'all', label: `Tất cả (${withKeys.length})` },
               { id: 'unknown', label: `Chưa thuộc (${withKeys.length - knownCount})` },
               { id: 'known', label: `Đã thuộc (${knownCount})` }
             ].map((f) => `
-              <button data-fc-filter="${f.id}" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                ui.fcFilter === f.id
-                  ? 'bg-indigo-600 text-white'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
-              }">${f.label}</button>
+              <button data-fc-filter="${f.id}" type="button" class="pill ${ui.fcFilter === f.id ? 'active' : ''}">${f.label}</button>
             `).join('')}
           </div>
-          <span class="text-xs font-medium text-slate-500">Thẻ ${ui.fcIndex + 1} / ${filtered.length} · Bấm thẻ hoặc phím Space để lật</span>
+          <span style="font-size:13px; color:var(--text-muted);">Thẻ ${ui.fcIndex + 1} / ${filtered.length} · Bấm thẻ hoặc Space để lật</span>
         </div>
 
-        <div class="flashcard-scene cursor-pointer select-none" id="fc-card-box">
+        <div class="flashcard-scene" id="fc-card-box">
           <div class="flashcard-inner ${ui.fcFlipped ? 'is-flipped' : ''}">
-            <div class="flashcard-face bg-slate-50 dark:bg-slate-800/80 border-2 border-slate-200 dark:border-slate-700 text-center">
-              <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300 mb-3">${escapeHtml(card.topic || 'Trọng tâm')}</span>
-              <div class="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-relaxed max-w-xl">${escapeHtml(card.front)}</div>
-              <div class="mt-4 text-xs text-slate-400">Chạm để xem đáp án</div>
+            <div class="flashcard-face">
+              <span class="badge">${escapeHtml(card.topic || 'Trọng tâm')}</span>
+              <div style="font-size:18px; font-weight:700; line-height:1.55; max-width:560px;">${escapeHtml(card.front)}</div>
+              <span style="font-size:12px; color:var(--text-muted);">Chạm để xem đáp án</span>
             </div>
-            <div class="flashcard-face flashcard-back bg-indigo-50 dark:bg-indigo-950/60 border-2 border-indigo-300 dark:border-indigo-700 text-center">
-              <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300 mb-3">Đáp án chuẩn Giáo trình 2021</span>
-              <div class="text-sm sm:text-base font-medium text-slate-800 dark:text-slate-100 leading-relaxed max-w-xl">${escapeHtml(card.back)}</div>
+            <div class="flashcard-face flashcard-back">
+              <span class="badge badge-success">Đáp án chuẩn Giáo trình 2021</span>
+              <div style="font-size:15.5px; font-weight:500; line-height:1.65; max-width:560px;">${escapeHtml(card.back)}</div>
+              <span style="font-size:12px; color:var(--text-muted);">Chạm để lật lại</span>
             </div>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-2">
-            <button id="fc-prev-btn" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1">
-              <i data-lucide="chevron-left" class="w-4 h-4"></i> Trước
-            </button>
-            <button id="fc-next-btn" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1">
-              Sau <i data-lucide="chevron-right" class="w-4 h-4"></i>
-            </button>
-          </div>
-          <div class="flex items-center gap-2">
-            <button id="fc-mark-unknown" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold border transition ${
-              !isKnown ? 'bg-amber-100 border-amber-300 text-amber-800 dark:bg-amber-900/40 dark:border-amber-700 dark:text-amber-300' : 'border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }">Chưa thuộc</button>
-            <button id="fc-mark-known" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold border transition ${
-              isKnown ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-700 dark:text-emerald-300'
-            }">Đã thuộc ✓</button>
-          </div>
+        <div class="flashcard-controls">
+          <button id="fc-prev-btn" type="button" class="btn btn-outline btn-sm">← Trước</button>
+          <button id="fc-mark-unknown" type="button" class="btn btn-sm ${!isKnown ? 'btn-gold' : 'btn-outline'}">Chưa thuộc</button>
+          <button id="fc-mark-known" type="button" class="btn btn-sm ${isKnown ? 'btn-success' : 'btn-outline'}">Đã thuộc ✓</button>
+          <button id="fc-next-btn" type="button" class="btn btn-outline btn-sm">Sau →</button>
         </div>
       </div>
     `;
@@ -1008,48 +949,45 @@
     const matching = ui.practiceTopic === 'all' ? chQuestions : chQuestions.filter((q) => q.topic === ui.practiceTopic);
 
     container.innerHTML = `
-      <div class="space-y-5 max-w-2xl">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div style="max-width:680px; display:flex; flex-direction:column; gap:18px;">
+        <div class="settings-grid">
           <div>
-            <label for="prac-topic" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Lọc theo chủ đề</label>
-            <select id="prac-topic" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm">
+            <label for="prac-topic" style="display:block; font-size:12px; font-weight:700; text-transform:uppercase; color:var(--text-muted); margin-bottom:6px;">Lọc theo chủ đề</label>
+            <select id="prac-topic" class="form-input" style="width:100%;">
               <option value="all">Tất cả chủ đề (${chQuestions.length} câu)</option>
               ${topics.map((t) => `<option value="${escapeHtml(t)}" ${ui.practiceTopic === t ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}
             </select>
           </div>
           <div>
-            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Số lượng câu</label>
-            <div class="grid grid-cols-4 gap-1.5">
+            <label style="display:block; font-size:12px; font-weight:700; text-transform:uppercase; color:var(--text-muted); margin-bottom:6px;">Số lượng câu</label>
+            <div class="filter-pills">
               ${['10', '20', '40', 'all'].map((cnt) => `
-                <button data-prac-cnt="${cnt}" type="button" class="py-2 rounded-xl text-xs font-semibold border transition ${
-                  ui.practiceCount === cnt
-                    ? 'bg-indigo-600 text-white border-indigo-600'
-                    : 'border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
-                }">${cnt === 'all' ? 'Tất cả' : cnt + ' câu'}</button>
+                <button data-prac-cnt="${cnt}" type="button" class="pill ${ui.practiceCount === cnt ? 'active' : ''}">${cnt === 'all' ? 'Tất cả' : cnt + ' câu'}</button>
               `).join('')}
             </div>
           </div>
         </div>
 
-        <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3 text-sm">
-          <label class="flex items-center justify-between gap-3 cursor-pointer">
+        <div style="background:var(--bg-subtle); border:1px solid var(--border-color); border-radius:var(--radius-md); padding:14px 16px;">
+          <label class="status-row" style="cursor:pointer;">
             <span>Hiện giải thích ngay sau mỗi câu</span>
-            <input id="prac-imm-exp" type="checkbox" class="w-4 h-4 accent-indigo-600" ${store.settings.immediateExplanation ? 'checked' : ''} />
+            <input id="prac-imm-exp" type="checkbox" ${store.settings.immediateExplanation ? 'checked' : ''} />
           </label>
-          <label class="flex items-center justify-between gap-3 cursor-pointer">
+          <label class="status-row" style="cursor:pointer;">
             <span>Xáo trộn thứ tự câu hỏi</span>
-            <input id="prac-shuf-q" type="checkbox" class="w-4 h-4 accent-indigo-600" ${store.settings.shuffleQuestions ? 'checked' : ''} />
+            <input id="prac-shuf-q" type="checkbox" ${store.settings.shuffleQuestions ? 'checked' : ''} />
           </label>
-          <label class="flex items-center justify-between gap-3 cursor-pointer">
+          <label class="status-row" style="cursor:pointer; border-bottom:none;">
             <span>Xáo trộn thứ tự đáp án (tự khóa câu "Cả A và B"...)</span>
-            <input id="prac-shuf-opt" type="checkbox" class="w-4 h-4 accent-indigo-600" ${store.settings.shuffleOptions ? 'checked' : ''} />
+            <input id="prac-shuf-opt" type="checkbox" ${store.settings.shuffleOptions ? 'checked' : ''} />
           </label>
         </div>
 
-        <button id="prac-start-btn" type="button" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-indigo-600 text-white font-bold text-sm hover:bg-indigo-700 transition shadow-sm flex items-center justify-center gap-2">
-          <i data-lucide="play" class="w-4 h-4"></i>
-          Bắt đầu luyện tập (${ui.practiceCount === 'all' ? matching.length : Math.min(Number(ui.practiceCount), matching.length)} câu)
-        </button>
+        <div>
+          <button id="prac-start-btn" type="button" class="btn btn-primary">
+            ▶ Bắt đầu luyện tập (${ui.practiceCount === 'all' ? matching.length : Math.min(Number(ui.practiceCount), matching.length)} câu)
+          </button>
+        </div>
       </div>
     `;
 
@@ -1083,34 +1021,23 @@
       .map((origIdx, dispIdx) => {
         if (origIdx === q.answer) return '';
         const reason = (exp.wrong && exp.wrong[origIdx]) ? exp.wrong[origIdx] : 'Không phù hợp với nội dung câu hỏi theo giáo trình.';
-        return `
-          <li class="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-            <strong class="text-rose-600 dark:text-rose-400">Vì sao ${LETTERS[dispIdx]} sai:</strong> ${highlightMatch(reason, highlightQuery)}
-          </li>
-        `;
+        return `<li><strong style="color:var(--danger-text);">Vì sao ${LETTERS[dispIdx]} sai:</strong> ${highlightMatch(reason, highlightQuery)}</li>`;
       })
       .filter(Boolean)
       .join('');
 
     return `
-      <div class="mt-4 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2.5 fade-in">
-        <div class="flex flex-wrap items-center gap-2 text-sm font-bold text-emerald-700 dark:text-emerald-400">
-          <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-          Đáp án đúng: ${correctLabel}
+      <div class="explanation-box">
+        <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+          <span class="badge badge-success">✓ Đáp án đúng: ${correctLabel}</span>
         </div>
-        <p class="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
-          <strong>Vì sao đúng:</strong> ${highlightMatch(exp.correct || 'Theo đáp án chuẩn của bộ đề.', highlightQuery)}
-        </p>
-        ${wrongRows ? `<ul class="space-y-1.5 pl-4 list-disc">${wrongRows}</ul>` : ''}
-        <div class="pt-2 border-t border-slate-200 dark:border-slate-700 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+        <div class="exp-block"><strong>Vì sao đúng:</strong> ${highlightMatch(exp.correct || 'Theo đáp án chuẩn của bộ đề.', highlightQuery)}</div>
+        ${wrongRows ? `<div class="exp-block"><ul class="exp-wrong-list">${wrongRows}</ul></div>` : ''}
+        <div class="exp-block" style="font-size:12.5px; color:var(--text-muted); border-top:1px solid var(--border-color); padding-top:8px;">
           <span><strong>Nguồn:</strong> ${highlightMatch(exp.source || 'Giáo trình KTCT Mác - Lênin', highlightQuery)}</span>
-          ${q.origin ? `<span><strong>Xuất xứ:</strong> ${escapeHtml(q.origin)}</span>` : ''}
+          ${q.origin ? `<span style="margin-left:14px;"><strong>Xuất xứ:</strong> ${escapeHtml(q.origin)}</span>` : ''}
         </div>
-        ${exp.tip ? `
-          <div class="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200">
-            <strong>💡 Mẹo nhớ:</strong> ${highlightMatch(exp.tip, highlightQuery)}
-          </div>
-        ` : ''}
+        ${exp.tip ? `<div class="exp-tip"><strong>💡 Mẹo nhớ:</strong> ${highlightMatch(exp.tip, highlightQuery)}</div>` : ''}
       </div>
     `;
   }
@@ -1138,25 +1065,18 @@
 
     const optionsHtml = item.optionOrder.map((origIdx, dispIdx) => {
       const text = q.options[origIdx];
-      let cls = 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-indigo-400 dark:hover:border-indigo-500';
+      let cls = 'option-btn';
       if (showExpNow) {
-        if (origIdx === q.answer) {
-          cls = 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200';
-        } else if (origIdx === chosenOrig && chosenOrig !== q.answer) {
-          cls = 'border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200';
-        }
+        if (origIdx === q.answer) cls += ' is-correct';
+        else if (origIdx === chosenOrig && chosenOrig !== q.answer) cls += ' is-wrong';
       } else if (origIdx === chosenOrig) {
-        cls = 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-950 dark:text-indigo-100 ring-1 ring-indigo-600';
+        cls += ' selected';
       }
 
       return `
-        <button data-select-opt="${origIdx}" type="button" ${showExpNow ? 'disabled' : ''} class="option-card w-full text-left p-4 sm:p-4.5 lg:p-5 rounded-xl border-2 flex items-center gap-4 text-sm sm:text-base lg:text-[17px] leading-relaxed ${cls}">
-          <span class="w-8 h-8 md:w-9 md:h-9 rounded-lg shrink-0 flex items-center justify-center text-xs md:text-sm font-bold ${
-            origIdx === chosenOrig
-              ? 'bg-indigo-600 text-white'
-              : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-          }">${LETTERS[dispIdx]}</span>
-          <span class="text-sm sm:text-base leading-relaxed pt-0.5">${escapeHtml(text)}</span>
+        <button data-select-opt="${origIdx}" type="button" ${showExpNow ? 'disabled' : ''} class="${cls}">
+          <span class="option-key">${LETTERS[dispIdx]}</span>
+          <span>${escapeHtml(text)}</span>
         </button>
       `;
     }).join('');
@@ -1165,90 +1085,78 @@
       const done = sess.answers[i] !== undefined;
       const flg = Boolean(sess.flags[i]);
       const cur = i === idx;
-      let bg = 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400';
-      if (flg) bg = 'bg-amber-400 text-slate-950 font-bold';
-      else if (done) bg = 'bg-indigo-600 text-white font-semibold';
-      return `<button data-jump-q="${i}" type="button" class="h-10 rounded-lg text-xs sm:text-sm font-medium transition ${bg} ${cur ? 'ring-2 ring-offset-1 ring-slate-900 dark:ring-white' : ''}">${i + 1}</button>`;
+      let cls = 'q-cell';
+      if (done) cls += ' answered';
+      if (cur) cls += ' current';
+      if (flg) cls += ' flagged';
+      return `<button data-jump-q="${i}" type="button" class="${cls}">${i + 1}</button>`;
     }).join('');
 
+    const rem = sess.remainingSec || 0;
+    const timerCls = rem <= 300 ? 'timer-pill danger' : rem <= 600 ? 'timer-pill warn' : 'timer-pill';
+
     main.innerHTML = `
-      <div class="lg:min-h-[calc(100vh-9.5rem)] lg:flex lg:items-center"><section class="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8 items-start">
-        <div class="lg:col-span-8 space-y-4">
-          <!-- Session Top Bar -->
-          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div class="text-xs font-semibold text-indigo-600 dark:text-indigo-400">${escapeHtml(sess.label)}</div>
-              <div class="text-sm md:text-base font-bold text-slate-900 dark:text-white">Câu ${idx + 1} / ${sess.items.length} · Đã làm ${answeredTotal}</div>
+      <div class="exam-sticky-bar">
+        <div>
+          <div style="font-size:12px; font-weight:700; color:var(--blue-600);">${escapeHtml(sess.label)}</div>
+          <div style="font-size:15px; font-weight:800;">Câu ${idx + 1} / ${sess.items.length} · Đã làm ${answeredTotal}</div>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          ${sess.type === 'exam' ? `
+            <div id="exam-timer-pill" class="${timerCls}">
+              <span>⏱</span>
+              <span id="exam-timer-display">${formatTime(rem)}</span>
             </div>
-            <div class="flex items-center gap-2.5">
-              ${sess.type === 'exam' ? `
-                <div class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-mono text-sm font-bold flex items-center gap-1.5">
-                  <i data-lucide="timer" class="w-4 h-4 text-indigo-600"></i>
-                  <span id="exam-timer-display">${formatTime(sess.remainingSec || 0)}</span>
-                </div>
-              ` : ''}
-              <button id="toggle-mob-nav-btn" type="button" class="lg:hidden px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold flex items-center gap-1 hover:bg-slate-100 dark:hover:bg-slate-800 transition"><i data-lucide="grid" class="w-3.5 h-3.5"></i> Bảng câu</button>
-              <button id="session-submit-btn" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-bold hover:bg-emerald-700 transition">Nộp bài</button>
+          ` : ''}
+          <button id="toggle-mob-nav-btn" type="button" class="btn btn-outline btn-sm">☰ Bảng câu</button>
+          <button id="session-submit-btn" type="button" class="btn btn-success btn-sm">Nộp bài</button>
+        </div>
+      </div>
+
+      <div class="exam-layout">
+        <div class="card">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <span class="badge">${escapeHtml(getChapterById(q.chapter)?.shortTitle || '')}</span>
+              <span class="badge badge-gold">${escapeHtml(q.topic || '')}</span>
+              ${q.shuffleSafe === false ? `<span class="badge">Khóa A–D</span>` : ''}
+              ${q.needsReview ? `<span class="badge badge-warn">⚠ Cần kiểm tra</span>` : ''}
             </div>
-          </div>
-
-          <!-- Question Card -->
-          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-7 lg:p-9 shadow-sm">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <div class="flex flex-wrap items-center gap-1.5">
-                <span class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${escapeHtml(getChapterById(q.chapter)?.shortTitle || '')}</span>
-                <span class="px-2.5 py-0.5 rounded-md text-[11px] font-medium bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">${escapeHtml(q.topic || '')}</span>
-                ${q.shuffleSafe === false ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500">Khóa A–D</span>` : ''}
-                ${q.needsReview ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">⚠ Cần kiểm tra</span>` : ''}
-              </div>
-              <div class="flex items-center gap-1.5">
-                <button id="toggle-flag-btn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition flex items-center gap-1 ${
-                  isFlagged ? 'bg-amber-100 border-amber-400 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200' : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                }" title="Đánh dấu xem lại (Phím F)">
-                  <i data-lucide="flag" class="w-3.5 h-3.5"></i> ${isFlagged ? 'Đã gắn cờ' : 'Xem lại'}
-                </button>
-                <button id="toggle-bookmark-btn" type="button" class="p-1.5 rounded-lg border transition ${
-                  isBookmarked ? 'bg-indigo-100 border-indigo-400 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300' : 'border-slate-200 dark:border-slate-700 text-slate-500'
-                }" title="Lưu câu hỏi vào mục Đánh dấu">
-                  <i data-lucide="bookmark" class="w-3.5 h-3.5"></i>
-                </button>
-              </div>
-            </div>
-
-            <h2 class="text-lg sm:text-xl lg:text-2xl font-bold text-slate-900 dark:text-white leading-snug">${escapeHtml(q.question)}</h2>
-
-            <div class="mt-6 space-y-3.5">${optionsHtml}</div>
-
-            ${showExpNow ? renderExplanationHtml(q, item.optionOrder) : ''}
-
-            <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-              <button id="q-prev-btn" type="button" ${idx === 0 ? 'disabled' : ''} class="min-h-[46px] px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm md:text-base font-semibold disabled:opacity-40 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1">
-                <i data-lucide="arrow-left" class="w-4 h-4"></i> Câu trước
+            <div style="display:flex; align-items:center; gap:6px;">
+              <button id="toggle-flag-btn" type="button" class="btn btn-sm ${isFlagged ? 'btn-gold' : 'btn-outline'}" title="Đánh dấu xem lại (Phím F)">
+                ${isFlagged ? '⚑ Đã gắn cờ' : '⚐ Xem lại'}
               </button>
-              <span class="hidden sm:inline text-[11px] text-slate-400">Phím tắt: A–D / 1–4 chọn · ← → chuyển câu · F gắn cờ</span>
-              <button id="q-next-btn" type="button" ${idx === sess.items.length - 1 ? 'disabled' : ''} class="min-h-[46px] px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm md:text-base font-semibold disabled:opacity-40 hover:bg-indigo-700 transition flex items-center gap-1">
-                Câu sau <i data-lucide="arrow-right" class="w-4 h-4"></i>
+              <button id="toggle-bookmark-btn" type="button" class="btn btn-sm ${isBookmarked ? 'btn-primary' : 'btn-outline'}" title="Lưu câu hỏi">
+                ${isBookmarked ? '★ Đã lưu' : '☆ Lưu'}
               </button>
             </div>
           </div>
+
+          <div class="question-text">${escapeHtml(q.question)}</div>
+          <div class="options-list">${optionsHtml}</div>
+
+          ${showExpNow ? renderExplanationHtml(q, item.optionOrder) : ''}
+
+          <div class="quiz-nav">
+            <button id="q-prev-btn" type="button" ${idx === 0 ? 'disabled' : ''} class="btn btn-outline">← Câu trước</button>
+            <button id="q-next-btn" type="button" ${idx === sess.items.length - 1 ? 'disabled' : ''} class="btn btn-primary">Câu sau →</button>
+          </div>
+          <div class="shortcut-hint">Phím tắt: A–D hoặc 1–4 chọn đáp án · ← → chuyển câu · F gắn cờ xem lại</div>
         </div>
 
-        <!-- Question Navigator -->
-        <aside id="session-nav-aside" class="${ui.mobileNavOpen ? 'block' : 'hidden'} lg:block lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 lg:p-5 space-y-3.5 lg:sticky lg:top-20 shadow-xs">
-          <div class="flex items-center justify-between">
-            <h3 class="text-sm font-bold text-slate-900 dark:text-white">Bảng điều hướng câu hỏi</h3>
-            <span class="text-xs text-slate-500">${answeredTotal}/${sess.items.length}</span>
+        <aside id="session-nav-aside" class="card nav-grid-card ${ui.mobileNavOpen ? '' : 'hidden lg:block'}">
+          <div style="display:flex; align-items:center; justify-content:space-between;">
+            <strong style="font-size:14.5px;">Bảng điều hướng</strong>
+            <span style="font-size:12.5px; color:var(--text-muted);">${answeredTotal}/${sess.items.length}</span>
           </div>
-          <div class="flex flex-wrap gap-3 text-[11px] text-slate-500">
-            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-indigo-600 inline-block"></span>Đã làm</span>
-            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-slate-200 dark:bg-slate-700 inline-block"></span>Chưa làm</span>
-            <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-amber-400 inline-block"></span>Xem lại</span>
+          <div class="legend-row">
+            <span><span class="legend-dot" style="background:var(--navy-800);"></span>Đã làm</span>
+            <span><span class="legend-dot" style="background:var(--bg-surface); border:1px solid var(--border-color);"></span>Chưa làm</span>
+            <span><span class="legend-dot" style="background:var(--gold-500);"></span>Xem lại</span>
           </div>
-          <div class="grid grid-cols-6 sm:grid-cols-10 lg:grid-cols-8 xl:grid-cols-10 gap-2 max-h-80 lg:max-h-[calc(100vh-13rem)] overflow-y-auto p-0.5">
-            ${navGridHtml}
-          </div>
+          <div class="q-grid">${navGridHtml}</div>
         </aside>
-      </section></div>
+      </div>
     `;
 
     main.querySelectorAll('[data-select-opt]').forEach((btn) => {
@@ -1315,13 +1223,11 @@
       const ch = getChapterById(Number(chId));
       const pct = st.total ? Math.round((st.correct / st.total) * 100) : 0;
       return `
-        <div class="flex items-center justify-between gap-3 py-2 border-b border-slate-100 dark:border-slate-800 last:border-0 text-sm">
-          <span class="font-medium text-slate-700 dark:text-slate-300">${escapeHtml(ch?.shortTitle || `Chương ${chId}`)}</span>
-          <div class="flex items-center gap-3">
-            <div class="w-24 h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-              <div class="h-full ${pct >= 70 ? 'bg-emerald-500' : pct >= 50 ? 'bg-amber-500' : 'bg-rose-500'}" style="width:${pct}%"></div>
-            </div>
-            <span class="font-bold text-xs w-16 text-right">${st.correct}/${st.total} (${pct}%)</span>
+        <div class="status-row">
+          <span style="font-weight:600;">${escapeHtml(ch?.shortTitle || `Chương ${chId}`)}</span>
+          <div style="display:flex; align-items:center; gap:12px;">
+            <div class="progress-bar" style="width:110px;"><div class="progress-fill" style="width:${pct}%"></div></div>
+            <span style="font-weight:700; font-size:13px; min-width:74px; text-align:right;">${st.correct}/${st.total} (${pct}%)</span>
           </div>
         </div>
       `;
@@ -1340,100 +1246,88 @@
       if (ui.reviewFilter === 'flagged' && !flagged) return '';
 
       const badge = status === 'correct'
-        ? '<span class="px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">Đúng</span>'
+        ? '<span class="badge badge-success">Đúng</span>'
         : status === 'wrong'
-        ? '<span class="px-2 py-0.5 rounded-md text-xs font-bold bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300">Sai</span>'
-        : '<span class="px-2 py-0.5 rounded-md text-xs font-bold bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200">Bỏ trống</span>';
+        ? '<span class="badge badge-danger">Sai</span>'
+        : '<span class="badge">Bỏ trống</span>';
 
       const opts = item.optionOrder.map((origIdx, dispIdx) => {
-        let cls = 'border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300';
-        if (origIdx === q.answer) cls = 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 font-semibold text-emerald-900 dark:text-emerald-200';
-        else if (origIdx === chosen) cls = 'border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200';
-        return `<div class="px-3 py-2 rounded-xl border text-sm flex gap-2"><span class="font-bold">${LETTERS[dispIdx]}.</span><span>${escapeHtml(q.options[origIdx])}</span></div>`;
+        let cls = 'option-btn';
+        if (origIdx === q.answer) cls += ' is-correct';
+        else if (origIdx === chosen) cls += ' is-wrong';
+        return `<div class="${cls}" style="min-height:42px; padding:10px 12px; cursor:default;"><span class="option-key">${LETTERS[dispIdx]}</span><span>${escapeHtml(q.options[origIdx])}</span></div>`;
       }).join('');
 
       return `
-        <article class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <div class="flex items-center gap-2">
-              <span class="text-xs font-bold text-slate-500">Câu ${idx + 1}</span>
+        <article class="card" style="margin-bottom:14px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span style="font-size:12.5px; font-weight:700; color:var(--text-muted);">Câu ${idx + 1}</span>
               ${badge}
-              ${q.needsReview ? '<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-100 text-amber-800">⚠ Cần kiểm tra</span>' : ''}
+              ${q.needsReview ? '<span class="badge badge-warn">⚠ Cần kiểm tra</span>' : ''}
             </div>
-            <span class="text-xs text-slate-400">${escapeHtml(q.origin || '')}</span>
+            <span style="font-size:12px; color:var(--text-muted);">${escapeHtml(q.origin || '')}</span>
           </div>
-          <h3 class="font-bold text-slate-900 dark:text-white text-sm sm:text-base">${escapeHtml(q.question)}</h3>
-          <div class="mt-3 space-y-2">${opts}</div>
+          <h3 style="font-size:16px; font-weight:700; margin-bottom:12px;">${escapeHtml(q.question)}</h3>
+          <div class="options-list">${opts}</div>
           ${renderExplanationHtml(q, item.optionOrder)}
         </article>
       `;
     }).join('');
 
     main.innerHTML = `
-      <section class="fade-in space-y-6">
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8">
-          <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div>
-              <div class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Kết quả bài làm</div>
-              <h1 class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">${escapeHtml(sess.label)}</h1>
-              <p class="text-sm text-slate-500 mt-1">Thời gian hoàn thành: ${formatTime(res.durationSec)}</p>
-            </div>
-            <div class="flex items-center gap-4">
-              <div class="text-center px-6 py-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800">
-                <div class="text-3xl font-extrabold text-indigo-700 dark:text-indigo-300">${res.score10}<span class="text-base font-semibold">/10</span></div>
-                <div class="text-xs font-medium text-indigo-600 dark:text-indigo-400">Điểm thang 10</div>
-              </div>
-            </div>
-          </div>
-
-          <div class="mt-6 grid grid-cols-3 gap-3 text-center">
-            <div class="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300">
-              <div class="text-xl font-extrabold">${res.correct}</div>
-              <div class="text-xs font-medium">Câu đúng</div>
-            </div>
-            <div class="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300">
-              <div class="text-xl font-extrabold">${res.wrong}</div>
-              <div class="text-xs font-medium">Câu sai</div>
-            </div>
-            <div class="p-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-              <div class="text-xl font-extrabold">${res.blank}</div>
-              <div class="text-xs font-medium">Bỏ trống</div>
-            </div>
-          </div>
-
-          <div class="mt-6">
-            <h2 class="text-sm font-bold text-slate-900 dark:text-white mb-2">Thống kê theo chương</h2>
-            ${chRows}
-          </div>
-
-          <div class="mt-6 flex flex-wrap gap-2.5">
-            <button id="res-finish-btn" type="button" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-700 transition">Hoàn tất & Về trang chủ</button>
-            <button id="res-retry-exam" type="button" class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition">Làm đề thi thử mới</button>
+      <section class="score-hero">
+        <div>
+          <span class="badge badge-gold" style="margin-bottom:8px;">Kết quả bài làm</span>
+          <h2 style="font-size:22px; font-weight:800;">${escapeHtml(sess.label)}</h2>
+          <p style="color:#cfe0fc; font-size:14px; margin-top:4px;">Thời gian hoàn thành: ${formatTime(res.durationSec)}</p>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;">
+            <button id="res-finish-btn" type="button" class="btn btn-gold">Hoàn tất & Về trang chủ</button>
+            <button id="res-retry-exam" type="button" class="btn btn-outline" style="background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.28);">Làm đề thi thử mới</button>
           </div>
         </div>
-
-        <div class="space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 class="text-lg font-bold">Xem lại chi tiết từng câu</h2>
-            <div class="flex flex-wrap gap-1.5">
-              ${[
-                { id: 'all', label: 'Tất cả' },
-                { id: 'wrong', label: `Sai (${res.wrong})` },
-                { id: 'correct', label: `Đúng (${res.correct})` },
-                { id: 'blank', label: `Bỏ trống (${res.blank})` },
-                { id: 'flagged', label: 'Đánh dấu' }
-              ].map((f) => `
-                <button data-rev-filter="${f.id}" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                  ui.reviewFilter === f.id ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700'
-                }">${f.label}</button>
-              `).join('')}
-            </div>
-          </div>
-          <div class="space-y-4">
-            ${reviewCards || '<p class="text-sm text-slate-500">Không có câu hỏi nào trong nhóm lọc này.</p>'}
-          </div>
+        <div style="text-align:center;">
+          <div class="score-big">${res.score10}<span style="font-size:20px; color:#fff;">/10</span></div>
+          <div style="font-size:13px; color:#cfe0fc;">Điểm thang 10</div>
         </div>
       </section>
+
+      <section class="kpi-grid" style="grid-template-columns:repeat(3, minmax(0,1fr));">
+        <div class="kpi-card">
+          <div class="kpi-label">Câu đúng</div>
+          <div class="kpi-value" style="color:var(--success-text);">${res.correct}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Câu sai</div>
+          <div class="kpi-value" style="color:var(--danger-text);">${res.wrong}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Bỏ trống</div>
+          <div class="kpi-value">${res.blank}</div>
+        </div>
+      </section>
+
+      <div class="card" style="margin-bottom:20px;">
+        <h3 style="font-size:16px; font-weight:700; margin-bottom:8px;">Thống kê theo chương</h3>
+        ${chRows}
+      </div>
+
+      <div class="section-header">
+        <h3 class="section-title" style="font-size:18px;">Xem lại chi tiết từng câu</h3>
+        <div class="filter-pills">
+          ${[
+            { id: 'all', label: 'Tất cả' },
+            { id: 'wrong', label: `Sai (${res.wrong})` },
+            { id: 'correct', label: `Đúng (${res.correct})` },
+            { id: 'blank', label: `Bỏ trống (${res.blank})` },
+            { id: 'flagged', label: 'Đánh dấu' }
+          ].map((f) => `
+            <button data-rev-filter="${f.id}" type="button" class="pill ${ui.reviewFilter === f.id ? 'active' : ''}">${f.label}</button>
+          `).join('')}
+        </div>
+      </div>
+
+      <div>${reviewCards || '<div class="card" style="color:var(--text-secondary);">Không có câu hỏi nào trong nhóm lọc này.</div>'}</div>
     `;
 
     document.getElementById('res-finish-btn')?.addEventListener('click', () => {
@@ -1455,41 +1349,49 @@
 
     const distChips = app.chapters.map((ch) => {
       const n = app.exam.distribution[String(ch.id)] || 0;
-      return `<div class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 flex items-center justify-between text-xs"><span class="font-medium">${escapeHtml(ch.shortTitle)}</span><span class="font-bold text-indigo-600 dark:text-indigo-400">${n} câu</span></div>`;
+      return `
+        <div class="status-row">
+          <span style="font-weight:600;">${escapeHtml(ch.shortTitle)}</span>
+          <span class="badge">${n} câu</span>
+        </div>
+      `;
     }).join('');
 
     const paperCards = papers.map((p) => `
-      <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+      <div class="card" style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
         <div>
-          <div class="font-bold text-sm text-slate-900 dark:text-white">${escapeHtml(p.name)}</div>
-          <div class="text-xs text-slate-500">${p.count} câu hiện có trong ngân hàng</div>
+          <div style="font-weight:700; font-size:15px;">${escapeHtml(p.name)}</div>
+          <div style="font-size:13px; color:var(--text-secondary);">${p.count} câu hiện có trong ngân hàng</div>
         </div>
-        <button data-start-paper="${escapeHtml(p.name)}" type="button" class="px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/70 dark:text-indigo-300 text-xs font-bold transition">Thi đề này</button>
+        <button data-start-paper="${escapeHtml(p.name)}" type="button" class="btn btn-primary btn-sm">Thi đề này</button>
       </div>
     `).join('');
 
     main.innerHTML = `
-      <section class="fade-in space-y-6">
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 space-y-5">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h1 class="text-2xl font-extrabold text-slate-900 dark:text-white">Phòng Thi thử chuẩn 80 câu – 50 phút</h1>
-              <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Tự động chọn ngẫu nhiên không trùng lặp theo đúng cơ cấu phân bổ chương của đề thi thật.</p>
-            </div>
-            <button id="hub-start-random-exam" type="button" class="px-6 py-3 rounded-xl bg-indigo-600 text-white font-bold text-sm hover:bg-indigo-700 transition shadow-sm shrink-0 flex items-center justify-center gap-2">
-              <i data-lucide="timer" class="w-4 h-4"></i> Bắt đầu thi ngay
-            </button>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">${distChips}</div>
+      <section class="hero-banner">
+        <div>
+          <span class="badge badge-gold" style="margin-bottom:8px;">Chuẩn đề thi thật</span>
+          <h2>Phòng Thi thử 80 câu – 50 phút</h2>
+          <p>Tự động chọn ngẫu nhiên không trùng lặp theo đúng cơ cấu phân bổ chương của đề thi thật.</p>
         </div>
-
-        <div class="space-y-3">
-          <h2 class="text-lg font-bold text-slate-900 dark:text-white">Thi lại nguyên một đề gốc (theo trường origin)</h2>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            ${paperCards || '<p class="text-sm text-slate-500">Chưa có dữ liệu đề gốc.</p>'}
-          </div>
-        </div>
+        <button id="hub-start-random-exam" type="button" class="btn btn-gold">⏱ Bắt đầu thi ngay</button>
       </section>
+
+      <div class="card" style="margin-bottom:22px;">
+        <h3 style="font-size:16px; font-weight:700; margin-bottom:8px;">Cơ cấu phân bổ câu hỏi theo chương</h3>
+        <div class="settings-grid">${distChips}</div>
+      </div>
+
+      <div class="section-header">
+        <div>
+          <h3 class="section-title" style="font-size:19px;">Thi lại nguyên một đề gốc</h3>
+          <p class="section-subtitle">Làm lại từng bộ đề PDF gốc theo trường origin</p>
+        </div>
+      </div>
+
+      <div class="settings-grid">
+        ${paperCards || '<div class="card">Chưa có dữ liệu đề gốc.</div>'}
+      </div>
     `;
 
     document.getElementById('hub-start-random-exam')?.addEventListener('click', startRandomExam80);
@@ -1517,35 +1419,31 @@
     const listHtml = qs.map((q) => {
       const st = store.questionStats[q.id];
       return `
-        <article class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="space-y-1">
-            <div class="flex flex-wrap items-center gap-2 text-xs">
-              <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 font-semibold">${escapeHtml(getChapterById(q.chapter)?.shortTitle || '')}</span>
-              <span class="text-slate-500">Đúng liên tiếp: <strong>${st.consecutiveCorrect}/2</strong></span>
-              ${q.needsReview ? '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">⚠ Cần kiểm tra</span>' : ''}
+        <article class="card" style="margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+          <div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+              <span class="badge">${escapeHtml(getChapterById(q.chapter)?.shortTitle || '')}</span>
+              <span style="font-size:12.5px; color:var(--text-secondary);">Đúng liên tiếp: <strong>${st.consecutiveCorrect}/2</strong></span>
+              ${q.needsReview ? '<span class="badge badge-warn">⚠ Cần kiểm tra</span>' : ''}
             </div>
-            <p class="text-sm font-semibold text-slate-900 dark:text-white">${escapeHtml(q.question)}</p>
+            <p style="font-size:14.5px; font-weight:600;">${escapeHtml(q.question)}</p>
           </div>
-          <span class="text-xs text-slate-400 shrink-0">${escapeHtml(q.origin || '')}</span>
+          <span style="font-size:12px; color:var(--text-muted);">${escapeHtml(q.origin || '')}</span>
         </article>
       `;
     }).join('');
 
     main.innerHTML = `
-      <section class="fade-in space-y-5">
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 class="text-xl font-extrabold text-slate-900 dark:text-white">Sổ tay câu sai (${qs.length} câu)</h1>
-            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Câu làm sai sẽ tự động vào đây. Trả lời <strong>đúng liên tiếp 2 lần</strong> câu sẽ tự động rời khỏi sổ.</p>
-          </div>
-          <button id="wb-drill-btn" type="button" ${qs.length === 0 ? 'disabled' : ''} class="px-5 py-2.5 rounded-xl bg-rose-600 text-white font-bold text-sm hover:bg-rose-700 disabled:opacity-40 transition shrink-0">
-            Ôn lại toàn bộ câu sai
-          </button>
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Sổ tay câu sai (${qs.length} câu)</h2>
+          <p class="section-subtitle">Câu làm sai sẽ tự động vào đây. Trả lời đúng liên tiếp 2 lần câu sẽ tự động rời khỏi sổ.</p>
         </div>
-        <div class="space-y-3">
-          ${listHtml || '<div class="text-center py-12 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-sm text-slate-500">Tuyệt vời! Sổ tay câu sai hiện đang trống.</div>'}
-        </div>
-      </section>
+        <button id="wb-drill-btn" type="button" ${qs.length === 0 ? 'disabled' : ''} class="btn btn-danger">Ôn lại toàn bộ câu sai</button>
+      </div>
+      <div>
+        ${listHtml || '<div class="card" style="text-align:center; padding:36px; color:var(--text-secondary);">Tuyệt vời! Sổ tay câu sai hiện đang trống.</div>'}
+      </div>
     `;
 
     document.getElementById('wb-drill-btn')?.addEventListener('click', () => {
@@ -1565,32 +1463,34 @@
     const allTopics = Array.from(new Set(app.questions.map((q) => q.topic).filter(Boolean)));
 
     main.innerHTML = `
-      <section class="fade-in space-y-5">
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4">
-          <div class="relative">
-            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
-            <input id="global-search-input" type="text" value="${escapeHtml(ui.searchQuery)}" placeholder="Tìm câu hỏi, đáp án, giải thích hoặc tóm tắt (không cần gõ dấu)..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <select id="search-ch-filter" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm">
-              <option value="all">Tất cả chương</option>
-              ${app.chapters.map((c) => `<option value="${c.id}" ${ui.searchChapter === String(c.id) ? 'selected' : ''}>${escapeHtml(c.shortTitle)}</option>`).join('')}
-            </select>
-            <select id="search-topic-filter" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm">
-              <option value="all">Tất cả chủ đề</option>
-              ${allTopics.map((t) => `<option value="${escapeHtml(t)}" ${ui.searchTopic === t ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}
-            </select>
-            <select id="search-status-filter" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm">
-              <option value="all" ${ui.searchStatus === 'all' ? 'selected' : ''}>Mọi trạng thái</option>
-              <option value="unseen" ${ui.searchStatus === 'unseen' ? 'selected' : ''}>Chưa làm</option>
-              <option value="correct" ${ui.searchStatus === 'correct' ? 'selected' : ''}>Đã làm đúng</option>
-              <option value="wrong" ${ui.searchStatus === 'wrong' ? 'selected' : ''}>Đã làm sai</option>
-              <option value="flagged" ${ui.searchStatus === 'flagged' ? 'selected' : ''}>Đã đánh dấu</option>
-            </select>
-          </div>
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Tìm kiếm toàn cục</h2>
+          <p class="section-subtitle">Tìm nhanh trên câu hỏi, đáp án, giải thích và tóm tắt kiến thức (hỗ trợ gõ không dấu)</p>
         </div>
-        <div id="search-results-container" class="space-y-4"></div>
-      </section>
+      </div>
+
+      <div class="card" style="margin-bottom:18px; display:flex; flex-direction:column; gap:12px;">
+        <input id="global-search-input" type="text" class="form-input" style="width:100%;" value="${escapeHtml(ui.searchQuery)}" placeholder="Nhập từ khóa tìm kiếm (ví dụ: giá trị thặng dư, tích lũy tư bản)..." />
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px;">
+          <select id="search-ch-filter" class="form-input">
+            <option value="all">Tất cả chương</option>
+            ${app.chapters.map((c) => `<option value="${c.id}" ${ui.searchChapter === String(c.id) ? 'selected' : ''}>${escapeHtml(c.shortTitle)}</option>`).join('')}
+          </select>
+          <select id="search-topic-filter" class="form-input">
+            <option value="all">Tất cả chủ đề</option>
+            ${allTopics.map((t) => `<option value="${escapeHtml(t)}" ${ui.searchTopic === t ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}
+          </select>
+          <select id="search-status-filter" class="form-input">
+            <option value="all" ${ui.searchStatus === 'all' ? 'selected' : ''}>Mọi trạng thái</option>
+            <option value="unseen" ${ui.searchStatus === 'unseen' ? 'selected' : ''}>Chưa làm</option>
+            <option value="correct" ${ui.searchStatus === 'correct' ? 'selected' : ''}>Đã làm đúng</option>
+            <option value="wrong" ${ui.searchStatus === 'wrong' ? 'selected' : ''}>Đã làm sai</option>
+            <option value="flagged" ${ui.searchStatus === 'flagged' ? 'selected' : ''}>Đã đánh dấu</option>
+          </select>
+        </div>
+      </div>
+      <div id="search-results-container"></div>
     `;
 
     function updateSearchResults() {
@@ -1626,56 +1526,51 @@
 
       container.innerHTML = `
         ${matchedSummaries.length ? `
-          <div class="space-y-2.5">
-            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500">Khớp trong Tóm tắt kiến thức (${matchedSummaries.length})</h2>
+          <div style="margin-bottom:18px;">
+            <h3 style="font-size:13px; font-weight:700; text-transform:uppercase; color:var(--text-muted); margin-bottom:10px;">Khớp trong Tóm tắt kiến thức (${matchedSummaries.length})</h3>
             ${matchedSummaries.map(({ ch, sum }) => `
-              <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-2">
-                <div class="flex items-center justify-between">
-                  <span class="font-bold text-sm text-indigo-600 dark:text-indigo-400">${escapeHtml(ch.title)}</span>
-                  <button data-goto-sum="${ch.id}" type="button" class="text-xs font-semibold text-indigo-600 hover:underline">Mở chương →</button>
+              <div class="card" style="margin-bottom:10px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+                  <strong style="color:var(--blue-600);">${escapeHtml(ch.title)}</strong>
+                  <button data-goto-sum="${ch.id}" type="button" class="btn btn-outline btn-sm">Mở chương →</button>
                 </div>
-                <p class="text-xs text-slate-600 dark:text-slate-300 line-clamp-3">${highlightMatch(sum.replace(/[#*|]/g, ''), ui.searchQuery)}</p>
+                <p style="font-size:13.5px; color:var(--text-secondary);">${highlightMatch(sum.replace(/[#*|]/g, '').slice(0, 260), ui.searchQuery)}...</p>
               </div>
             `).join('')}
           </div>
         ` : ''}
 
-        <div class="space-y-3">
-          <div class="text-sm font-bold text-slate-600 dark:text-slate-300">Kết quả câu hỏi: ${matchedQuestions.length} câu (đang hiển thị ${visible.length})</div>
-          ${visible.map((q) => {
-            const expanded = Boolean(ui.searchExpanded[q.id]);
-            return `
-              <article class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-2.5">
-                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div class="flex items-center gap-1.5">
-                    <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-semibold">${escapeHtml(getChapterById(q.chapter)?.shortTitle || '')}</span>
-                    <span class="text-slate-500">${escapeHtml(q.topic || '')}</span>
-                    ${q.needsReview ? '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">⚠ Cần kiểm tra</span>' : ''}
+        <div style="font-size:14px; font-weight:700; color:var(--text-secondary); margin-bottom:10px;">Kết quả câu hỏi: ${matchedQuestions.length} câu (đang hiển thị ${visible.length})</div>
+        ${visible.map((q) => {
+          const expanded = Boolean(ui.searchExpanded[q.id]);
+          return `
+            <article class="card" style="margin-bottom:12px;">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <span class="badge">${escapeHtml(getChapterById(q.chapter)?.shortTitle || '')}</span>
+                  <span style="font-size:12.5px; color:var(--text-muted);">${escapeHtml(q.topic || '')}</span>
+                  ${q.needsReview ? '<span class="badge badge-warn">⚠ Cần kiểm tra</span>' : ''}
+                </div>
+                <button data-toggle-s-exp="${q.id}" type="button" class="btn btn-outline btn-sm">${expanded ? 'Ẩn đáp án' : 'Xem đáp án & giải thích'}</button>
+              </div>
+              <h3 style="font-size:15.5px; font-weight:700; margin-bottom:10px;">${highlightMatch(q.question, ui.searchQuery)}</h3>
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:8px;">
+                ${q.options.map((opt, i) => `
+                  <div class="option-btn ${expanded && i === q.answer ? 'is-correct' : ''}" style="min-height:38px; padding:8px 10px; font-size:13.5px; cursor:default;">
+                    <span class="option-key">${LETTERS[i]}</span>
+                    <span>${highlightMatch(opt, ui.searchQuery)}</span>
                   </div>
-                  <button data-toggle-s-exp="${q.id}" type="button" class="text-indigo-600 dark:text-indigo-400 font-semibold hover:underline">${expanded ? 'Ẩn đáp án' : 'Xem đáp án & giải thích'}</button>
-                </div>
-                <h3 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white">${highlightMatch(q.question, ui.searchQuery)}</h3>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs sm:text-sm">
-                  ${q.options.map((opt, i) => `
-                    <div class="px-3 py-1.5 rounded-lg border ${
-                      expanded && i === q.answer
-                        ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 font-semibold text-emerald-800 dark:text-emerald-200'
-                        : 'border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
-                    }"><strong>${LETTERS[i]}.</strong> ${highlightMatch(opt, ui.searchQuery)}</div>
-                  `).join('')}
-                </div>
-                ${expanded ? renderExplanationHtml(q, q.options.map((_, i) => i), ui.searchQuery) : ''}
-              </article>
-            `;
-          }).join('')}
-          ${remaining > 0 ? `
-            <div class="text-center pt-2">
-              <button id="search-load-more-btn" type="button" class="px-5 py-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-semibold text-sm hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition">
-                Xem thêm ${Math.min(30, remaining)} câu (còn ${remaining} câu)
-              </button>
-            </div>
-          ` : ''}
-        </div>
+                `).join('')}
+              </div>
+              ${expanded ? renderExplanationHtml(q, q.options.map((_, i) => i), ui.searchQuery) : ''}
+            </article>
+          `;
+        }).join('')}
+        ${remaining > 0 ? `
+          <div style="text-align:center; padding-top:8px;">
+            <button id="search-load-more-btn" type="button" class="btn btn-primary">Xem thêm ${Math.min(30, remaining)} câu (còn ${remaining} câu)</button>
+          </div>
+        ` : ''}
       `;
 
       container.querySelectorAll('[data-toggle-s-exp]').forEach((b) => {
@@ -1736,74 +1631,76 @@
     const totalFc = Object.values(app.knowledge).reduce((acc, k) => acc + (k?.flashcards?.length || 0), 0);
 
     main.innerHTML = `
-      <section class="fade-in space-y-6">
-        <h1 class="text-2xl font-extrabold text-slate-900 dark:text-white">Dashboard Tiến độ ôn tập</h1>
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Thống kê Tiến độ ôn tập</h2>
+          <p class="section-subtitle">Theo dõi độ chính xác từng chương, lịch sử điểm thi thử và các chủ đề cần cải thiện</p>
+        </div>
+      </div>
 
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
-            <div class="text-xs font-medium text-slate-500">Tiến độ câu hỏi</div>
-            <div class="text-2xl font-extrabold mt-1">${attempted}/${totalQ}</div>
-            <div class="text-xs text-indigo-600 font-semibold mt-0.5">${totalQ ? Math.round((attempted / totalQ) * 100) : 0}% hoàn thành</div>
-          </div>
-          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
-            <div class="text-xs font-medium text-slate-500">Độ chính xác chung</div>
-            <div class="text-2xl font-extrabold mt-1 text-emerald-600">${attempted ? Math.round((correct / attempted) * 100) : 0}%</div>
-            <div class="text-xs text-slate-400 mt-0.5">${correct} câu đang đúng</div>
-          </div>
-          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
-            <div class="text-xs font-medium text-slate-500">Flashcard đã thuộc</div>
-            <div class="text-2xl font-extrabold mt-1">${knownFc}/${totalFc}</div>
-            <div class="text-xs text-slate-400 mt-0.5">${totalFc ? Math.round((knownFc / totalFc) * 100) : 0}% thẻ</div>
-          </div>
-          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
-            <div class="text-xs font-medium text-slate-500">Chuỗi ngày ôn liên tiếp</div>
-            <div class="text-2xl font-extrabold mt-1 text-amber-600">${calcStreak()} ngày</div>
-            <div class="text-xs text-slate-400 mt-0.5">Tổng ${store.studyDays.length} ngày đã học</div>
-          </div>
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Tiến độ câu hỏi</div>
+          <div class="kpi-value">${attempted}/${totalQ}</div>
+          <div class="kpi-sub">${totalQ ? Math.round((attempted / totalQ) * 100) : 0}% hoàn thành</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Độ chính xác chung</div>
+          <div class="kpi-value" style="color:var(--success-text);">${attempted ? Math.round((correct / attempted) * 100) : 0}%</div>
+          <div class="kpi-sub">${correct} câu đang đúng</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Flashcard đã thuộc</div>
+          <div class="kpi-value">${knownFc}/${totalFc}</div>
+          <div class="kpi-sub">${totalFc ? Math.round((knownFc / totalFc) * 100) : 0}% thẻ</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Chuỗi ngày ôn liên tiếp</div>
+          <div class="kpi-value" style="color:var(--gold-600);">${calcStreak()} ngày</div>
+          <div class="kpi-sub">Tổng ${store.studyDays.length} ngày đã học</div>
+        </div>
+      </section>
+
+      <section class="charts-two-col">
+        <div class="card">
+          <h3 style="font-size:16px; font-weight:700;">Độ chính xác theo Chương (%)</h3>
+          <div class="chart-box"><canvas id="chapter-acc-chart"></canvas></div>
+        </div>
+        <div class="card">
+          <h3 style="font-size:16px; font-weight:700;">Lịch sử điểm thi thử (Thang 10)</h3>
+          <div class="chart-box"><canvas id="exam-score-chart"></canvas></div>
+        </div>
+      </section>
+
+      <section class="charts-two-col">
+        <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+          <h3 style="font-size:16px; font-weight:700;">Chủ đề cần cải thiện</h3>
+          ${weakTopics.length ? weakTopics.map((w) => `
+            <div class="weak-item">
+              <div>
+                <div style="font-weight:700; font-size:14px;">${escapeHtml(w.topic)}</div>
+                <div style="font-size:12px; color:var(--text-muted);">${escapeHtml(getChapterById(w.chapter)?.shortTitle || '')} · ${w.attempts} lượt trả lời</div>
+              </div>
+              <span class="badge ${w.acc < 60 ? 'badge-danger' : 'badge-warn'}">${w.acc}%</span>
+            </div>
+          `).join('') : '<p style="font-size:14px; color:var(--text-secondary);">Hãy làm một vài câu trắc nghiệm để hệ thống phân tích chủ đề yếu.</p>'}
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
-            <h2 class="text-base font-bold mb-4">Độ chính xác theo Chương (%)</h2>
-            <div class="relative h-72"><canvas id="chapter-acc-chart"></canvas></div>
-          </div>
-          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
-            <h2 class="text-base font-bold mb-4">Lịch sử điểm thi thử (Thang 10)</h2>
-            <div class="relative h-72"><canvas id="exam-score-chart"></canvas></div>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
-            <h2 class="text-base font-bold">Chủ đề cần cải thiện</h2>
-            ${weakTopics.length ? weakTopics.map((w) => `
-              <div class="flex items-center justify-between text-sm py-2 border-b border-slate-100 dark:border-slate-800 last:border-0">
-                <div>
-                  <div class="font-semibold">${escapeHtml(w.topic)}</div>
-                  <div class="text-xs text-slate-400">${escapeHtml(getChapterById(w.chapter)?.shortTitle || '')} · ${w.attempts} lượt trả lời</div>
-                </div>
-                <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${w.acc < 60 ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'}">${w.acc}%</span>
+        <div class="card" style="display:flex; flex-direction:column; gap:4px;">
+          <h3 style="font-size:16px; font-weight:700; margin-bottom:6px;">Các lần thi thử gần đây</h3>
+          ${store.examHistory.length ? store.examHistory.slice(0, 6).map((ex) => `
+            <div class="status-row">
+              <div>
+                <div style="font-weight:600;">${escapeHtml(ex.label)}</div>
+                <div style="font-size:12px; color:var(--text-muted);">${new Date(ex.date).toLocaleString('vi-VN')} · ${ex.correct}/${ex.total} đúng</div>
               </div>
-            `).join('') : '<p class="text-sm text-slate-500">Hãy làm một vài câu trắc nghiệm để hệ thống phân tích chủ đề yếu.</p>'}
-          </div>
-
-          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
-            <h2 class="text-base font-bold">Các lần thi thử gần đây</h2>
-            ${store.examHistory.length ? store.examHistory.slice(0, 6).map((ex) => `
-              <div class="flex items-center justify-between text-sm py-2 border-b border-slate-100 dark:border-slate-800 last:border-0">
-                <div>
-                  <div class="font-semibold">${escapeHtml(ex.label)}</div>
-                  <div class="text-xs text-slate-400">${new Date(ex.date).toLocaleString('vi-VN')} · ${ex.correct}/${ex.total} đúng</div>
-                </div>
-                <span class="px-3 py-1 rounded-lg font-extrabold text-sm bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300">${ex.score10} đ</span>
-              </div>
-            `).join('') : '<p class="text-sm text-slate-500">Chưa có lịch sử thi thử nào.</p>'}
-          </div>
+              <span class="badge">${ex.score10} đ</span>
+            </div>
+          `).join('') : '<p style="font-size:14px; color:var(--text-secondary);">Chưa có lịch sử thi thử nào.</p>'}
         </div>
       </section>
     `;
 
-    // Render Chart.js
     if (typeof window.Chart === 'function') {
       const isDark = store.settings.theme === 'dark';
       const tickColor = isDark ? '#94a3b8' : '#475569';
@@ -1818,7 +1715,7 @@
             datasets: [{
               label: '% Chính xác',
               data: app.chapters.map((c) => getChapterStats(c.id).accPct),
-              backgroundColor: '#4f46e5',
+              backgroundColor: '#2563eb',
               borderRadius: 8
             }]
           },
@@ -1844,8 +1741,8 @@
             datasets: [{
               label: 'Điểm (thang 10)',
               data: recent.length ? recent.map((e) => e.score10) : [0],
-              borderColor: '#10b981',
-              backgroundColor: 'rgba(16,185,129,0.15)',
+              borderColor: '#eab308',
+              backgroundColor: 'rgba(234,179,8,0.16)',
               fill: true,
               tension: 0.3
             }]
@@ -1867,45 +1764,48 @@
   // ==================== SETTINGS VIEW ====================
   function renderSettingsView(main) {
     main.innerHTML = `
-      <section class="fade-in max-w-2xl space-y-6">
-        <h1 class="text-2xl font-extrabold text-slate-900 dark:text-white">Cài đặt & Quản lý dữ liệu</h1>
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Cài đặt & Quản lý dữ liệu</h2>
+          <p class="section-subtitle">Tùy chỉnh cách luyện tập và sao lưu / khôi phục tiến trình học tập</p>
+        </div>
+      </div>
 
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4">
-          <h2 class="font-bold text-base">Tùy chọn luyện tập & Xáo trộn</h2>
-          <label class="flex items-center justify-between gap-4 text-sm cursor-pointer">
-            <span>Mặc định hiện giải thích ngay sau mỗi câu (khi luyện tập)</span>
-            <input id="set-imm-exp" type="checkbox" class="w-4 h-4 accent-indigo-600" ${store.settings.immediateExplanation ? 'checked' : ''} />
+      <div class="settings-grid">
+        <div class="card">
+          <h3 style="font-size:16px; font-weight:700; margin-bottom:8px;">Tùy chọn luyện tập & Xáo trộn</h3>
+          <label class="status-row" style="cursor:pointer;">
+            <span>Hiện giải thích ngay sau mỗi câu (khi luyện tập)</span>
+            <input id="set-imm-exp" type="checkbox" ${store.settings.immediateExplanation ? 'checked' : ''} />
           </label>
-          <label class="flex items-center justify-between gap-4 text-sm cursor-pointer">
+          <label class="status-row" style="cursor:pointer;">
             <span>Bật xáo trộn thứ tự câu hỏi</span>
-            <input id="set-shuf-q" type="checkbox" class="w-4 h-4 accent-indigo-600" ${store.settings.shuffleQuestions ? 'checked' : ''} />
+            <input id="set-shuf-q" type="checkbox" ${store.settings.shuffleQuestions ? 'checked' : ''} />
           </label>
-          <label class="flex items-center justify-between gap-4 text-sm cursor-pointer">
-            <span>Bật xáo trộn thứ tự đáp án (tự bỏ qua câu shuffleSafe = false)</span>
-            <input id="set-shuf-opt" type="checkbox" class="w-4 h-4 accent-indigo-600" ${store.settings.shuffleOptions ? 'checked' : ''} />
+          <label class="status-row" style="cursor:pointer; border-bottom:none;">
+            <span>Bật xáo trộn đáp án (tự khóa câu shuffleSafe = false)</span>
+            <input id="set-shuf-opt" type="checkbox" ${store.settings.shuffleOptions ? 'checked' : ''} />
           </label>
         </div>
 
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4">
-          <h2 class="font-bold text-base">Sao lưu & Khôi phục tiến trình (JSON)</h2>
-          <p class="text-xs text-slate-500">Toàn bộ tiến trình học, sổ tay câu sai, flashcard và lịch sử thi thử được lưu trên trình duyệt. Bạn có thể xuất ra file JSON để chuyển sang thiết bị khác.</p>
-          <div class="flex flex-wrap gap-3">
-            <button id="export-json-btn" type="button" class="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition flex items-center gap-2">
-              <i data-lucide="download" class="w-4 h-4"></i> Xuất tiến trình JSON
-            </button>
-            <label class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer flex items-center gap-2">
-              <i data-lucide="upload" class="w-4 h-4"></i> Nhập file JSON
+        <div class="card" style="display:flex; flex-direction:column; gap:12px;">
+          <h3 style="font-size:16px; font-weight:700;">Sao lưu & Khôi phục tiến trình (JSON)</h3>
+          <p style="font-size:13.5px; color:var(--text-secondary);">Xuất file JSON để đồng bộ tiến trình học, sổ tay câu sai và lịch sử thi thử giữa máy tính và điện thoại.</p>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button id="export-json-btn" type="button" class="btn btn-primary btn-sm">⬇ Xuất tiến trình JSON</button>
+            <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+              ⬆ Nhập file JSON
               <input id="import-json-input" type="file" accept=".json,application/json" class="hidden" />
             </label>
           </div>
         </div>
+      </div>
 
-        <div class="bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 rounded-2xl p-6 space-y-3">
-          <h2 class="font-bold text-base text-rose-700 dark:text-rose-300">Vùng nguy hiểm</h2>
-          <p class="text-xs text-rose-600 dark:text-rose-400">Xóa toàn bộ tiến độ câu hỏi, flashcard, sổ tay câu sai và lịch sử thi thử khỏi trình duyệt này.</p>
-          <button id="reset-all-btn" type="button" class="px-4 py-2.5 rounded-xl bg-rose-600 text-white text-sm font-bold hover:bg-rose-700 transition">Xóa toàn bộ tiến trình</button>
-        </div>
-      </section>
+      <div class="card" style="margin-top:16px; border-color:var(--danger-border); background:var(--danger-bg);">
+        <h3 style="font-size:16px; font-weight:700; color:var(--danger-text);">Vùng nguy hiểm</h3>
+        <p style="font-size:13.5px; color:var(--danger-text); margin:6px 0 12px;">Xóa toàn bộ tiến độ câu hỏi, flashcard, sổ tay câu sai và lịch sử thi thử khỏi trình duyệt này.</p>
+        <button id="reset-all-btn" type="button" class="btn btn-danger btn-sm">Xóa toàn bộ tiến trình</button>
+      </div>
     `;
 
     document.getElementById('set-imm-exp')?.addEventListener('change', (e) => { store.settings.immediateExplanation = e.target.checked; saveStore(); showToast('Đã lưu cài đặt.'); });
@@ -1964,51 +1864,72 @@
     });
   }
 
-  // ==================== GLOBAL EVENTS & KEYBOARD SHORTCUTS ====================
-
   // ==================== ABOUT & GUIDE VIEW ====================
   function renderAboutView(main) {
     const app = getAppData();
     const totalQ = app.questions.length;
     const totalFc = Object.values(app.knowledge || {}).reduce((s, k) => s + (k.flashcards?.length || 0), 0);
     main.innerHTML = `
-      <section class="fade-in max-w-4xl mx-auto space-y-5">
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-3">
-          <h1 class="text-xl font-bold text-slate-900 dark:text-white">Giới thiệu &amp; Hướng dẫn sử dụng</h1>
-          <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-            Ứng dụng luyện thi môn <strong>Kinh tế chính trị Mác - Lênin</strong> (chuẩn đề thi thật <strong>80 câu / 50 phút</strong>), biên soạn dựa trên <em>Giáo trình KTCT Mác - Lênin (NXB Chính trị Quốc gia Sự thật, 2021)</em> và tổng hợp 10 bộ đề tham khảo (<strong>${totalQ} câu duy nhất</strong>, <strong>${totalFc} flashcard</strong>). Chạy trực tiếp 100% trên trình duyệt, không cần máy chủ.
-          </p>
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Giới thiệu & Hướng dẫn sử dụng</h2>
+          <p class="section-subtitle">Chuẩn đề thi 80 câu / 50 phút · Giáo trình KTCT Mác - Lênin (NXB CTQG Sự thật, 2021)</p>
         </div>
+      </div>
 
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-3">
-          <h2 class="text-base font-bold text-slate-900 dark:text-white">Cách học hiệu quả trong 4 bước</h2>
-          <ol class="list-decimal pl-5 space-y-2 text-sm text-slate-600 dark:text-slate-300">
-            <li><strong>Ôn theo chương</strong>: Đọc mục <em>Tóm tắt kiến thức</em> (có bảng so sánh &amp; điểm hay nhầm), lật <em>Flashcard</em> để nhớ nhanh khái niệm/công thức, rồi chọn <em>Luyện tập</em> theo chủ đề.</li>
-            <li><strong>Thi thử 80 câu / 50 phút</strong>: Hệ thống tự bốc ngẫu nhiên đúng ma trận chương đã chốt, hoặc chọn <em>Thi lại nguyên đề gốc</em> (Đề 1–Đề 10). Tải lại trang vẫn tự động khôi phục bài đang làm dở và thời gian còn lại.</li>
-            <li><strong>Sổ câu sai tự động</strong>: Mọi câu làm sai tự động vào Sổ câu sai; trả lời <strong>đúng liên tiếp 2 lần</strong> câu sẽ tự ra khỏi sổ.</li>
-            <li><strong>Tìm kiếm &amp; Sao lưu</strong>: Tìm không cần gõ dấu trên cả câu hỏi, đáp án, giải thích và tóm tắt; dùng mục <em>Cài đặt → Xuất/Nhập JSON</em> để chuyển tiến độ giữa máy tính và điện thoại.</li>
+      <div class="card" style="margin-bottom:16px;">
+        <p style="font-size:14.5px; color:var(--text-secondary);">
+          Ứng dụng tổng hợp từ 10 bộ đề tham khảo (<strong>${totalQ} câu hỏi duy nhất</strong> và <strong>${totalFc} flashcard</strong>). Toàn bộ chạy trực tiếp trên trình duyệt, không cần máy chủ.
+        </p>
+      </div>
+
+      <div class="settings-grid">
+        <div class="card">
+          <h3 style="font-size:16px; font-weight:700; margin-bottom:10px;">Cách học hiệu quả trong 4 bước</h3>
+          <ol style="padding-left:20px; display:flex; flex-direction:column; gap:8px; font-size:14px; color:var(--text-secondary);">
+            <li><strong>Ôn theo chương:</strong> Đọc <em>Tóm tắt kiến thức</em>, lật <em>Flashcard</em> rồi chọn <em>Luyện tập</em> theo chủ đề.</li>
+            <li><strong>Thi thử 80 câu / 50 phút:</strong> Tự động bốc đúng ma trận chương hoặc chọn <em>Thi lại nguyên đề gốc</em> (Đề 1–Đề 10).</li>
+            <li><strong>Sổ câu sai tự động:</strong> Câu sai tự động vào sổ; trả lời <strong>đúng liên tiếp 2 lần</strong> câu sẽ tự rời khỏi sổ.</li>
+            <li><strong>Tìm kiếm & Sao lưu:</strong> Tìm không cần gõ dấu; xuất/nhập JSON trong <em>Cài đặt</em> để đồng bộ thiết bị.</li>
           </ol>
         </div>
 
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-3">
-          <h2 class="text-base font-bold text-slate-900 dark:text-white">Phím tắt &amp; Ký hiệu cần biết</h2>
-          <ul class="list-disc pl-5 space-y-1.5 text-sm text-slate-600 dark:text-slate-300">
-            <li><strong>Phím tắt máy tính</strong>: <code>A–D</code> hoặc <code>1–4</code> để chọn đáp án; <code>←</code> / <code>→</code> chuyển câu; <code>F</code> gắn cờ xem lại.</li>
-            <li><strong>Nhãn Khóa A–D</strong>: Những câu có <em>"Cả A và B"</em>, <em>"Tất cả các đáp án đều đúng"</em>... được khóa cố định thứ tự đáp án ngay cả khi bật chế độ xáo đáp án.</li>
-            <li><strong>Nhãn ⚠ Cần kiểm tra</strong>: Đáp án vẫn giữ nguyên theo đề gốc nhưng có điểm cần đối chiếu thêm với Giáo trình 2021 (đã ghi chú rõ trong phần Giải thích).</li>
+        <div class="card">
+          <h3 style="font-size:16px; font-weight:700; margin-bottom:10px;">Phím tắt & Ký hiệu cần biết</h3>
+          <ul style="padding-left:20px; display:flex; flex-direction:column; gap:8px; font-size:14px; color:var(--text-secondary);">
+            <li><strong>Phím tắt máy tính:</strong> <code>A–D</code> hoặc <code>1–4</code> chọn đáp án; <code>←</code> / <code>→</code> chuyển câu; <code>F</code> gắn cờ.</li>
+            <li><strong>Nhãn Khóa A–D:</strong> Câu có <em>"Cả A và B"</em>... được khóa thứ tự đáp án dù bật xáo đáp án.</li>
+            <li><strong>Nhãn ⚠ Cần kiểm tra:</strong> Giữ nguyên đáp án đề gốc và có ghi chú đối chiếu Giáo trình 2021 trong Giải thích.</li>
           </ul>
         </div>
-      </section>
+      </div>
     `;
   }
 
+  // ==================== GLOBAL EVENTS & KEYBOARD SHORTCUTS ====================
   function bindGlobalEvents() {
-    document.getElementById('brand-home-btn')?.addEventListener('click', () => { ui.view = 'home'; render(); });
+    document.getElementById('brand-home-btn')?.addEventListener('click', () => {
+      document.getElementById('desktop-nav')?.classList.remove('open');
+      ui.view = 'home';
+      render();
+    });
     document.querySelectorAll('[data-nav]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        document.getElementById('desktop-nav')?.classList.remove('open');
         ui.view = btn.dataset.nav;
         render();
       });
+    });
+
+    document.getElementById('quick-search-topbar-btn')?.addEventListener('click', () => {
+      document.getElementById('desktop-nav')?.classList.remove('open');
+      ui.view = 'search';
+      render();
+      document.getElementById('global-search-input')?.focus();
+    });
+
+    document.getElementById('menu-toggle-btn')?.addEventListener('click', () => {
+      document.getElementById('desktop-nav')?.classList.toggle('open');
     });
 
     document.getElementById('theme-toggle-btn')?.addEventListener('click', () => {
@@ -2050,7 +1971,6 @@
         return;
       }
 
-      // Active quiz session shortcuts
       if (ui.view === 'session' && store.activeSession && !store.activeSession.submitted) {
         const sess = store.activeSession;
         const item = sess.items[sess.currentIndex];
