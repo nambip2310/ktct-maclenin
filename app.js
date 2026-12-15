@@ -615,10 +615,11 @@
       }
     }
 
+    const mixedExam = shuffleArray(selected);
     startSession({
       type: 'exam',
-      label: `Thi thử tổng hợp (${selected.length} câu · ${app.exam.minutes} phút)`,
-      questions: selected,
+      label: `Thi thử tổng hợp (${mixedExam.length} câu · ${app.exam.minutes} phút)`,
+      questions: mixedExam,
       minutes: app.exam.minutes
     });
   }
@@ -1149,8 +1150,8 @@
       }
 
       return `
-        <button data-select-opt="${origIdx}" type="button" ${showExpNow ? 'disabled' : ''} class="option-card w-full text-left p-3.5 sm:p-4 lg:p-4.5 rounded-xl border-2 flex items-start gap-3.5 text-sm sm:text-[15px] lg:text-base ${cls}">
-          <span class="w-7 h-7 rounded-lg shrink-0 flex items-center justify-center text-xs font-bold ${
+        <button data-select-opt="${origIdx}" type="button" ${showExpNow ? 'disabled' : ''} class="option-card w-full text-left p-4 sm:p-4.5 lg:p-5 rounded-xl border-2 flex items-center gap-4 text-sm sm:text-base lg:text-[17px] leading-relaxed ${cls}">
+          <span class="w-8 h-8 md:w-9 md:h-9 rounded-lg shrink-0 flex items-center justify-center text-xs md:text-sm font-bold ${
             origIdx === chosenOrig
               ? 'bg-indigo-600 text-white'
               : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
@@ -1167,17 +1168,17 @@
       let bg = 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400';
       if (flg) bg = 'bg-amber-400 text-slate-950 font-bold';
       else if (done) bg = 'bg-indigo-600 text-white font-semibold';
-      return `<button data-jump-q="${i}" type="button" class="h-9 rounded-lg text-xs font-medium transition ${bg} ${cur ? 'ring-2 ring-offset-1 ring-slate-900 dark:ring-white' : ''}">${i + 1}</button>`;
+      return `<button data-jump-q="${i}" type="button" class="h-10 rounded-lg text-xs sm:text-sm font-medium transition ${bg} ${cur ? 'ring-2 ring-offset-1 ring-slate-900 dark:ring-white' : ''}">${i + 1}</button>`;
     }).join('');
 
     main.innerHTML = `
-      <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8 items-start">
+      <div class="lg:min-h-[calc(100vh-9.5rem)] lg:flex lg:items-center"><section class="w-full grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8 items-start">
         <div class="lg:col-span-8 space-y-4">
           <!-- Session Top Bar -->
           <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <div class="text-xs font-semibold text-indigo-600 dark:text-indigo-400">${escapeHtml(sess.label)}</div>
-              <div class="text-sm font-bold text-slate-900 dark:text-white">Câu ${idx + 1} / ${sess.items.length} · Đã làm ${answeredTotal}</div>
+              <div class="text-sm md:text-base font-bold text-slate-900 dark:text-white">Câu ${idx + 1} / ${sess.items.length} · Đã làm ${answeredTotal}</div>
             </div>
             <div class="flex items-center gap-2.5">
               ${sess.type === 'exam' ? `
@@ -1192,7 +1193,7 @@
           </div>
 
           <!-- Question Card -->
-          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 lg:p-8 shadow-xs">
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-7 lg:p-9 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${escapeHtml(getChapterById(q.chapter)?.shortTitle || '')}</span>
@@ -1214,18 +1215,18 @@
               </div>
             </div>
 
-            <h2 class="text-base sm:text-lg lg:text-xl font-bold text-slate-900 dark:text-white leading-relaxed">${escapeHtml(q.question)}</h2>
+            <h2 class="text-lg sm:text-xl lg:text-2xl font-bold text-slate-900 dark:text-white leading-snug">${escapeHtml(q.question)}</h2>
 
-            <div class="mt-5 space-y-2.5">${optionsHtml}</div>
+            <div class="mt-6 space-y-3.5">${optionsHtml}</div>
 
             ${showExpNow ? renderExplanationHtml(q, item.optionOrder) : ''}
 
             <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-              <button id="q-prev-btn" type="button" ${idx === 0 ? 'disabled' : ''} class="min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold disabled:opacity-40 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1">
+              <button id="q-prev-btn" type="button" ${idx === 0 ? 'disabled' : ''} class="min-h-[46px] px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm md:text-base font-semibold disabled:opacity-40 hover:bg-slate-100 dark:hover:bg-slate-800 transition flex items-center gap-1">
                 <i data-lucide="arrow-left" class="w-4 h-4"></i> Câu trước
               </button>
               <span class="hidden sm:inline text-[11px] text-slate-400">Phím tắt: A–D / 1–4 chọn · ← → chuyển câu · F gắn cờ</span>
-              <button id="q-next-btn" type="button" ${idx === sess.items.length - 1 ? 'disabled' : ''} class="min-h-[44px] px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold disabled:opacity-40 hover:bg-indigo-700 transition flex items-center gap-1">
+              <button id="q-next-btn" type="button" ${idx === sess.items.length - 1 ? 'disabled' : ''} class="min-h-[46px] px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm md:text-base font-semibold disabled:opacity-40 hover:bg-indigo-700 transition flex items-center gap-1">
                 Câu sau <i data-lucide="arrow-right" class="w-4 h-4"></i>
               </button>
             </div>
@@ -1247,7 +1248,7 @@
             ${navGridHtml}
           </div>
         </aside>
-      </section>
+      </section></div>
     `;
 
     main.querySelectorAll('[data-select-opt]').forEach((btn) => {

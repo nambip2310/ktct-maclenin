@@ -27,39 +27,39 @@
 <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased min-h-screen flex flex-col">
   <!-- Top Header -->
   <header class="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur border-b border-slate-200 dark:border-slate-800">
-    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 md:h-20 flex items-center justify-between gap-4">
       <button id="brand-home-btn" type="button" class="flex items-center gap-2.5 text-left group focus:outline-none">
-        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-sm shadow-sm group-hover:bg-indigo-700 transition">
+        <div class="w-10 h-10 md:w-11 md:h-11 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-sm md:text-base shadow-sm group-hover:bg-indigo-700 transition">
           KT
         </div>
         <div class="leading-tight">
-          <div class="font-bold text-sm sm:text-base tracking-tight text-slate-900 dark:text-white">KTCT Mác - Lênin</div>
-          <div class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">Luyện thi 80 câu · 50 phút</div>
+          <div class="font-bold text-base md:text-lg tracking-tight text-slate-900 dark:text-white">KTCT Mác - Lênin</div>
+          <div class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">Luyện thi 80 câu · 50 phút</div>
         </div>
       </button>
 
       <!-- Desktop Nav -->
       <nav id="desktop-nav" class="hidden md:flex items-center gap-1" aria-label="Điều hướng chính">
-        <button data-nav="home" type="button" class="nav-btn px-3 py-2 rounded-lg text-sm font-medium transition">Ôn chương</button>
-        <button data-nav="exam" type="button" class="nav-btn px-3 py-2 rounded-lg text-sm font-medium transition">Thi thử</button>
-        <button data-nav="wrongbook" type="button" class="nav-btn px-3 py-2 rounded-lg text-sm font-medium transition flex items-center gap-1.5">
+        <button data-nav="home" type="button" class="nav-btn px-3.5 py-2.5 rounded-xl text-[15px] font-medium transition">Ôn chương</button>
+        <button data-nav="exam" type="button" class="nav-btn px-3.5 py-2.5 rounded-xl text-[15px] font-medium transition">Thi thử</button>
+        <button data-nav="wrongbook" type="button" class="nav-btn px-3.5 py-2.5 rounded-xl text-[15px] font-medium transition flex items-center gap-1.5">
           <span>Sổ câu sai</span>
           <span id="nav-wrong-badge" class="hidden px-1.5 py-0.5 text-[11px] font-semibold rounded-full bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300">0</span>
         </button>
-        <button data-nav="search" type="button" class="nav-btn px-3 py-2 rounded-lg text-sm font-medium transition">Tìm kiếm</button>
-        <button data-nav="dashboard" type="button" class="nav-btn px-3 py-2 rounded-lg text-sm font-medium transition">Dashboard</button>
-        <button data-nav="settings" type="button" class="nav-btn px-3 py-2 rounded-lg text-sm font-medium transition">Cài đặt</button>
-        <button data-nav="about" type="button" class="nav-btn px-3 py-2 rounded-lg text-sm font-medium transition">Hướng dẫn</button>
+        <button data-nav="search" type="button" class="nav-btn px-3.5 py-2.5 rounded-xl text-[15px] font-medium transition">Tìm kiếm</button>
+        <button data-nav="dashboard" type="button" class="nav-btn px-3.5 py-2.5 rounded-xl text-[15px] font-medium transition">Dashboard</button>
+        <button data-nav="settings" type="button" class="nav-btn px-3.5 py-2.5 rounded-xl text-[15px] font-medium transition">Cài đặt</button>
+        <button data-nav="about" type="button" class="nav-btn px-3.5 py-2.5 rounded-xl text-[15px] font-medium transition">Hướng dẫn</button>
       </nav>
 
       <!-- Right Actions -->
       <div class="flex items-center gap-2">
-        <span id="streak-pill" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-800" title="Chuỗi ngày ôn liên tiếp">
+        <span id="streak-pill" class="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs md:text-sm font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-800" title="Chuỗi ngày ôn liên tiếp">
           <i data-lucide="flame" class="w-3.5 h-3.5"></i>
           <span id="streak-count">0</span> ngày
         </span>
         <button data-nav="about" type="button" class="md:hidden p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition" aria-label="Giới thiệu và hướng dẫn" title="Giới thiệu & Hướng dẫn"><i data-lucide="help-circle" class="w-4 h-4"></i></button>
-        <button id="theme-toggle-btn" type="button" class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition" aria-label="Đổi chế độ sáng tối" title="Đổi chế độ Sáng/Tối">
+        <button id="theme-toggle-btn" type="button" class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition" aria-label="Đổi chế độ sáng tối" title="Đổi chế độ Sáng/Tối">
           <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
           <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
         </button>
