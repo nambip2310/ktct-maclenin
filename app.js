@@ -661,8 +661,19 @@
 
     touchStudyDay();
     saveStore();
-    if (isAuto) showToast('Hết giờ! Hệ thống đã tự động nộp bài.', 'warning');
-    else showToast(`Đã nộp bài! Điểm: ${score10}/10 (${correct}/${total} câu đúng)`, 'success');
+    if (sess.type === 'practice') {
+      ui.reviewFilter = wrong > 0 ? 'wrong' : 'all';
+      showToast(
+        wrong > 0
+          ? `Hoàn thành luyện tập! Đúng ${correct}/${total} câu · Có ${wrong} câu sai để làm lại ngay.`
+          : `Tuyệt vời! Bạn đã làm đúng ${correct}/${total} câu.`,
+        'success'
+      );
+    } else if (isAuto) {
+      showToast('Hết giờ! Hệ thống đã tự động nộp bài.', 'warning');
+    } else {
+      showToast(`Đã nộp bài! Điểm: ${score10}/10 (${correct}/${total} câu đúng)`, 'success');
+    }
     render();
   }
 
@@ -947,6 +958,10 @@
     const chQuestions = getAppData().questions.filter((q) => q.chapter === chId);
     const topics = Array.from(new Set(chQuestions.map((q) => q.topic).filter(Boolean)));
     const matching = ui.practiceTopic === 'all' ? chQuestions : chQuestions.filter((q) => q.topic === ui.practiceTopic);
+    const chWrong = chQuestions.filter((q) => {
+      const st = store.questionStats[q.id];
+      return st && (st.inWrongBook || (st.attempts > 0 && !st.lastCorrect));
+    });
 
     container.innerHTML = `
       <div style="max-width:680px; display:flex; flex-direction:column; gap:18px;">
@@ -983,10 +998,15 @@
           </label>
         </div>
 
-        <div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
           <button id="prac-start-btn" type="button" class="btn btn-primary">
             ▶ Bắt đầu luyện tập (${ui.practiceCount === 'all' ? matching.length : Math.min(Number(ui.practiceCount), matching.length)} câu)
           </button>
+          ${chWrong.length > 0 ? `
+            <button id="prac-retry-wrong-btn" type="button" class="btn btn-gold">
+              ↻ Làm lại ${chWrong.length} câu sai chương này
+            </button>
+          ` : ''}
         </div>
       </div>
     `;
@@ -1007,6 +1027,16 @@
         label: `Luyện tập ${ch?.shortTitle || ''}`,
         chapterId: chId,
         questions: chosen,
+        immediateExplanation: store.settings.immediateExplanation
+      });
+    });
+    document.getElementById('prac-retry-wrong-btn')?.addEventListener('click', () => {
+      const ch = getChapterById(chId);
+      startSession({
+        type: 'practice',
+        label: `Làm lại câu sai · ${ch?.shortTitle || ''}`,
+        chapterId: chId,
+        questions: chWrong,
         immediateExplanation: store.settings.immediateExplanation
       });
     });
@@ -1109,7 +1139,7 @@
             </div>
           ` : ''}
           <button id="toggle-mob-nav-btn" type="button" class="btn btn-outline btn-sm mob-nav-toggle-btn">☰ Bảng câu</button>
-          <button id="session-submit-btn" type="button" class="btn btn-success btn-sm">Nộp bài</button>
+          <button id="session-submit-btn" type="button" class="btn btn-success btn-sm">${sess.type === 'practice' ? 'Hoàn thành' : 'Nộp bài'}</button>
         </div>
       </div>
 
@@ -1139,7 +1169,10 @@
 
           <div class="quiz-nav">
             <button id="q-prev-btn" type="button" ${idx === 0 ? 'disabled' : ''} class="btn btn-outline">← Câu trước</button>
-            <button id="q-next-btn" type="button" ${idx === sess.items.length - 1 ? 'disabled' : ''} class="btn btn-primary">Câu sau →</button>
+            ${sess.type === 'practice' && idx === sess.items.length - 1
+              ? '<button id="q-finish-practice-btn" type="button" class="btn btn-gold">Hoàn thành &amp; Xem câu sai ✓</button>'
+              : `<button id="q-next-btn" type="button" ${idx === sess.items.length - 1 ? 'disabled' : ''} class="btn btn-primary">Câu sau →</button>`
+            }
           </div>
           <div class="shortcut-hint">Phím tắt: A–D hoặc 1–4 chọn đáp án · ← → chuyển câu · F gắn cờ xem lại</div>
         </div>
@@ -1194,13 +1227,28 @@
       render();
     });
     document.getElementById('toggle-mob-nav-btn')?.addEventListener('click', () => { ui.mobileNavOpen = !ui.mobileNavOpen; render(); });
-    document.getElementById('session-submit-btn')?.addEventListener('click', () => {
+    function triggerFinishSession() {
       const unanswered = sess.items.length - Object.keys(sess.answers).length;
+      if (sess.type === 'practice') {
+        if (unanswered === 0) {
+          submitActiveSession(false);
+        } else {
+          openModal(
+            'Kết thúc phiên luyện tập?',
+            `Bạn còn ${unanswered} câu chưa làm. Kết thúc ngay để xem và làm lại các câu sai?`,
+            'Kết thúc ngay',
+            () => submitActiveSession(false)
+          );
+        }
+        return;
+      }
       const msg = unanswered > 0
         ? `Bạn còn ${unanswered} câu chưa chọn đáp án. Bạn có chắc chắn muốn nộp bài sớm không?`
         : 'Bạn đã hoàn thành tất cả các câu hỏi. Xác nhận nộp bài và xem kết quả?';
       openModal('Xác nhận nộp bài', msg, 'Nộp bài ngay', () => submitActiveSession(false));
-    });
+    }
+    document.getElementById('session-submit-btn')?.addEventListener('click', triggerFinishSession);
+    document.getElementById('q-finish-practice-btn')?.addEventListener('click', triggerFinishSession);
   }
 
   function selectOptionInSession(origIdx) {
@@ -1219,6 +1267,20 @@
 
   function renderSessionResultsView(main, sess) {
     const res = sess.result || { score10: 0, correct: 0, wrong: 0, blank: 0, total: sess.items.length, durationSec: 0, chapterStats: {} };
+    const isPractice = sess.type === 'practice';
+
+    const wrongQuestions = [];
+    const allSessionQuestions = [];
+    sess.items.forEach((item, idx) => {
+      const q = getQuestionById(item.qId);
+      if (!q) return;
+      allSessionQuestions.push(q);
+      const chosen = sess.answers[idx];
+      if (chosen !== undefined && chosen !== q.answer) {
+        wrongQuestions.push(q);
+      }
+    });
+
     const chRows = Object.entries(res.chapterStats).map(([chId, st]) => {
       const ch = getChapterById(Number(chId));
       const pct = st.total ? Math.round((st.correct / st.total) * 100) : 0;
@@ -1249,7 +1311,7 @@
         ? '<span class="badge badge-success">Đúng</span>'
         : status === 'wrong'
         ? '<span class="badge badge-danger">Sai</span>'
-        : '<span class="badge">Bỏ trống</span>';
+        : '<span class="badge">Chưa làm</span>';
 
       const opts = item.optionOrder.map((origIdx, dispIdx) => {
         let cls = 'option-btn';
@@ -1275,15 +1337,37 @@
       `;
     }).join('');
 
-    main.innerHTML = `
+    const heroHtml = isPractice ? `
       <section class="score-hero">
         <div>
-          <span class="badge badge-gold" style="margin-bottom:8px;">Kết quả bài làm</span>
+          <span class="badge badge-gold" style="margin-bottom:8px;">Hoàn thành luyện tập</span>
+          <h2 style="font-size:22px; font-weight:800;">${escapeHtml(sess.label)}</h2>
+          <p style="color:#cfe0fc; font-size:14px; margin-top:4px;">
+            ${wrongQuestions.length > 0
+              ? `Bạn làm đúng ${res.correct}/${res.total} câu · Còn ${wrongQuestions.length} câu sai có thể làm lại ngay.`
+              : `Xuất sắc! Bạn không sai câu nào trong lượt luyện tập này (${res.correct}/${res.total} câu đúng).`}
+          </p>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;">
+            ${wrongQuestions.length > 0 ? `<button id="res-retry-wrong-btn" type="button" class="btn btn-gold">↻ Làm lại ${wrongQuestions.length} câu sai ngay</button>` : ''}
+            <button id="res-restart-practice-btn" type="button" class="btn btn-outline" style="background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.28);">Luyện lại lượt này</button>
+            <button id="res-finish-btn" type="button" class="btn btn-outline" style="background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.28);">${sess.chapterId ? 'Về trang chương' : 'Về trang chủ'}</button>
+          </div>
+        </div>
+        <div style="text-align:center;">
+          <div class="score-big">${res.correct}<span style="font-size:20px; color:#fff;">/${res.total}</span></div>
+          <div style="font-size:13px; color:#cfe0fc;">Số câu làm đúng</div>
+        </div>
+      </section>
+    ` : `
+      <section class="score-hero">
+        <div>
+          <span class="badge badge-gold" style="margin-bottom:8px;">Kết quả thi thử</span>
           <h2 style="font-size:22px; font-weight:800;">${escapeHtml(sess.label)}</h2>
           <p style="color:#cfe0fc; font-size:14px; margin-top:4px;">Thời gian hoàn thành: ${formatTime(res.durationSec)}</p>
           <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;">
-            <button id="res-finish-btn" type="button" class="btn btn-gold">Hoàn tất & Về trang chủ</button>
+            ${wrongQuestions.length > 0 ? `<button id="res-retry-wrong-btn" type="button" class="btn btn-gold">↻ Làm lại ${wrongQuestions.length} câu sai</button>` : ''}
             <button id="res-retry-exam" type="button" class="btn btn-outline" style="background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.28);">Làm đề thi thử mới</button>
+            <button id="res-finish-btn" type="button" class="btn btn-outline" style="background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.28);">Về trang chủ</button>
           </div>
         </div>
         <div style="text-align:center;">
@@ -1291,6 +1375,10 @@
           <div style="font-size:13px; color:#cfe0fc;">Điểm thang 10</div>
         </div>
       </section>
+    `;
+
+    main.innerHTML = `
+      ${heroHtml}
 
       <section class="kpi-grid" style="grid-template-columns:repeat(3, minmax(0,1fr));">
         <div class="kpi-card">
@@ -1302,15 +1390,17 @@
           <div class="kpi-value" style="color:var(--danger-text);">${res.wrong}</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">Bỏ trống</div>
+          <div class="kpi-label">${isPractice ? 'Chưa làm' : 'Bỏ trống'}</div>
           <div class="kpi-value">${res.blank}</div>
         </div>
       </section>
 
-      <div class="card" style="margin-bottom:20px;">
-        <h3 style="font-size:16px; font-weight:700; margin-bottom:8px;">Thống kê theo chương</h3>
-        ${chRows}
-      </div>
+      ${!isPractice ? `
+        <div class="card" style="margin-bottom:20px;">
+          <h3 style="font-size:16px; font-weight:700; margin-bottom:8px;">Thống kê theo chương</h3>
+          ${chRows}
+        </div>
+      ` : ''}
 
       <div class="section-header">
         <h3 class="section-title" style="font-size:18px;">Xem lại chi tiết từng câu</h3>
@@ -1319,7 +1409,7 @@
             { id: 'all', label: 'Tất cả' },
             { id: 'wrong', label: `Sai (${res.wrong})` },
             { id: 'correct', label: `Đúng (${res.correct})` },
-            { id: 'blank', label: `Bỏ trống (${res.blank})` },
+            { id: 'blank', label: `${isPractice ? 'Chưa làm' : 'Bỏ trống'} (${res.blank})` },
             { id: 'flagged', label: 'Đánh dấu' }
           ].map((f) => `
             <button data-rev-filter="${f.id}" type="button" class="pill ${ui.reviewFilter === f.id ? 'active' : ''}">${f.label}</button>
@@ -1330,10 +1420,39 @@
       <div>${reviewCards || '<div class="card" style="color:var(--text-secondary);">Không có câu hỏi nào trong nhóm lọc này.</div>'}</div>
     `;
 
+    document.getElementById('res-retry-wrong-btn')?.addEventListener('click', () => {
+      if (!wrongQuestions.length) return;
+      const ch = sess.chapterId ? getChapterById(sess.chapterId) : null;
+      startSession({
+        type: 'practice',
+        label: ch ? `Làm lại câu sai · ${ch.shortTitle}` : `Làm lại ${wrongQuestions.length} câu sai`,
+        chapterId: sess.chapterId || null,
+        questions: wrongQuestions,
+        immediateExplanation: store.settings.immediateExplanation
+      });
+    });
+
+    document.getElementById('res-restart-practice-btn')?.addEventListener('click', () => {
+      startSession({
+        type: 'practice',
+        label: sess.label,
+        chapterId: sess.chapterId || null,
+        questions: allSessionQuestions,
+        immediateExplanation: store.settings.immediateExplanation
+      });
+    });
+
     document.getElementById('res-finish-btn')?.addEventListener('click', () => {
+      const targetCh = sess.chapterId;
       store.activeSession = null;
       saveStore();
-      ui.view = 'home';
+      if (isPractice && targetCh) {
+        ui.chapterId = targetCh;
+        ui.chapterTab = 'practice';
+        ui.view = 'chapter';
+      } else {
+        ui.view = 'home';
+      }
       render();
     });
     document.getElementById('res-retry-exam')?.addEventListener('click', startRandomExam80);
