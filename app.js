@@ -1149,7 +1149,7 @@
       }
 
       return `
-        <button data-select-opt="${origIdx}" type="button" ${showExpNow ? 'disabled' : ''} class="option-card w-full text-left p-3.5 sm:p-4 rounded-xl border-2 flex items-start gap-3 ${cls}">
+        <button data-select-opt="${origIdx}" type="button" ${showExpNow ? 'disabled' : ''} class="option-card w-full text-left p-3.5 sm:p-4 lg:p-4.5 rounded-xl border-2 flex items-start gap-3.5 text-sm sm:text-[15px] lg:text-base ${cls}">
           <span class="w-7 h-7 rounded-lg shrink-0 flex items-center justify-center text-xs font-bold ${
             origIdx === chosenOrig
               ? 'bg-indigo-600 text-white'
@@ -1167,11 +1167,11 @@
       let bg = 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400';
       if (flg) bg = 'bg-amber-400 text-slate-950 font-bold';
       else if (done) bg = 'bg-indigo-600 text-white font-semibold';
-      return `<button data-jump-q="${i}" type="button" class="h-8 rounded-lg text-xs transition ${bg} ${cur ? 'ring-2 ring-offset-1 ring-slate-900 dark:ring-white' : ''}">${i + 1}</button>`;
+      return `<button data-jump-q="${i}" type="button" class="h-9 rounded-lg text-xs font-medium transition ${bg} ${cur ? 'ring-2 ring-offset-1 ring-slate-900 dark:ring-white' : ''}">${i + 1}</button>`;
     }).join('');
 
     main.innerHTML = `
-      <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-8 items-start">
         <div class="lg:col-span-8 space-y-4">
           <!-- Session Top Bar -->
           <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
@@ -1192,7 +1192,7 @@
           </div>
 
           <!-- Question Card -->
-          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6">
+          <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 lg:p-8 shadow-xs">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${escapeHtml(getChapterById(q.chapter)?.shortTitle || '')}</span>
@@ -1214,7 +1214,7 @@
               </div>
             </div>
 
-            <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-relaxed">${escapeHtml(q.question)}</h2>
+            <h2 class="text-base sm:text-lg lg:text-xl font-bold text-slate-900 dark:text-white leading-relaxed">${escapeHtml(q.question)}</h2>
 
             <div class="mt-5 space-y-2.5">${optionsHtml}</div>
 
@@ -1233,7 +1233,7 @@
         </div>
 
         <!-- Question Navigator -->
-        <aside id="session-nav-aside" class="${ui.mobileNavOpen ? 'block' : 'hidden'} lg:block lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3 lg:sticky lg:top-20">
+        <aside id="session-nav-aside" class="${ui.mobileNavOpen ? 'block' : 'hidden'} lg:block lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 lg:p-5 space-y-3.5 lg:sticky lg:top-20 shadow-xs">
           <div class="flex items-center justify-between">
             <h3 class="text-sm font-bold text-slate-900 dark:text-white">Bảng điều hướng câu hỏi</h3>
             <span class="text-xs text-slate-500">${answeredTotal}/${sess.items.length}</span>
@@ -1243,7 +1243,7 @@
             <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-slate-200 dark:bg-slate-700 inline-block"></span>Chưa làm</span>
             <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-amber-400 inline-block"></span>Xem lại</span>
           </div>
-          <div class="grid grid-cols-6 sm:grid-cols-10 lg:grid-cols-6 gap-2 max-h-80 overflow-y-auto p-0.5">
+          <div class="grid grid-cols-6 sm:grid-cols-10 lg:grid-cols-8 xl:grid-cols-10 gap-2 max-h-80 lg:max-h-[calc(100vh-13rem)] overflow-y-auto p-0.5">
             ${navGridHtml}
           </div>
         </aside>
@@ -1971,7 +1971,7 @@
     const totalQ = app.questions.length;
     const totalFc = Object.values(app.knowledge || {}).reduce((s, k) => s + (k.flashcards?.length || 0), 0);
     main.innerHTML = `
-      <section class="fade-in max-w-3xl mx-auto space-y-5">
+      <section class="fade-in max-w-4xl mx-auto space-y-5">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-3">
           <h1 class="text-xl font-bold text-slate-900 dark:text-white">Giới thiệu &amp; Hướng dẫn sử dụng</h1>
           <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
