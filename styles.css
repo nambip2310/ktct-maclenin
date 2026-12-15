@@ -1,0 +1,142 @@
+:root {
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --border: rgb(226 232 240);
+  --surface-alt: rgb(241 245 249);
+  --text: rgb(15 23 42);
+}
+.dark {
+  --border: rgb(30 41 59);
+  --surface-alt: rgb(30 41 59);
+  --text: rgb(248 250 252);
+}
+
+.fade-in {
+  animation: fadeIn 180ms ease-out;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Flashcard 3D flip */
+.flashcard-scene {
+  perspective: 1200px;
+}
+
+.flashcard-inner {
+  position: relative;
+  width: 100%;
+  min-height: 260px;
+  transition: transform 0.5s cubic-bezier(0.4, 0.2, 0.2, 1);
+  transform-style: preserve-3d;
+}
+
+.flashcard-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.flashcard-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 1.75rem;
+  border-radius: 1.25rem;
+}
+
+.flashcard-back {
+  transform: rotateY(180deg);
+}
+
+/* Markdown Summary Prose */
+.md-prose h2 {
+  font-size: 1.125rem;
+  font-weight: 700;
+  margin-top: 1.5rem;
+  margin-bottom: 0.65rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid rgb(226 232 240);
+}
+
+.dark .md-prose h2 {
+  border-bottom-color: rgb(30 41 59);
+}
+
+.md-prose h2:first-child {
+  margin-top: 0;
+}
+
+.md-prose h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-top: 1rem;
+  margin-bottom: 0.4rem;
+}
+
+.md-prose p {
+  margin-bottom: 0.65rem;
+  line-height: 1.7;
+}
+
+.md-prose ul, .md-prose ol {
+  margin-bottom: 0.75rem;
+  padding-left: 1.25rem;
+}
+
+.md-prose ul { list-style-type: disc; }
+.md-prose ol { list-style-type: decimal; }
+
+.md-prose li {
+  margin-bottom: 0.35rem;
+  line-height: 1.65;
+}
+
+.md-prose strong {
+  font-weight: 600;
+  color: rgb(15 23 42);
+}
+
+.dark .md-prose strong {
+  color: rgb(248 250 252);
+}
+
+mark.search-hl {
+  background-color: rgb(254 240 138);
+  color: rgb(15 23 42);
+  padding: 0 2px;
+  border-radius: 3px;
+}
+
+.dark mark.search-hl {
+  background-color: rgb(161 98 7);
+  color: rgb(254 249 195);
+}
+
+/* Option Button States */
+.option-card {
+  transition: border-color var(--transition-fast), background-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.option-card:active:not(:disabled) {
+  transform: scale(0.995);
+}
+
+/* Markdown Tables & Math */
+.md-table-wrap { overflow-x: auto; margin: 14px 0; border-radius: 10px; border: 1px solid var(--border); }
+.md-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.md-table th, .md-table td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.md-table th { background: var(--surface-alt); font-weight: 600; color: var(--text); }
+.md-table tr:last-child td { border-bottom: none; }
+.math-inline { font-family: 'Cambria Math', Georgia, serif; font-weight: 500; padding: 0 2px; }
+.math-block { display: block; text-align: center; font-family: 'Cambria Math', Georgia, serif; font-size: 1.05rem; margin: 10px 0; padding: 8px 12px; background: var(--surface-alt); border-radius: 8px; }
+.math-frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 3px; line-height: 1.15; font-size: 0.92em; }
+.math-num { border-bottom: 1px solid currentColor; padding: 0 4px 1px; }
+.math-den { padding: 1px 4px 0; }
+
+.md-prose h4 { font-size: 0.94rem; font-weight: 600; margin-top: 0.9rem; margin-bottom: 0.35rem; color: rgb(79 70 229); }
+.dark .md-prose h4 { color: rgb(129 140 248); }
